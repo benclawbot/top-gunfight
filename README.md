@@ -6,6 +6,12 @@
 
 Fly a Tomcat or a Super Hornet over a tropical island. Choose Continuous combat, a quick duel, a three-round series or free flight with a passive partner. Both aircraft have an adjustable pilot seat, a chase camera and separate zoom levels.
 
+## Graphics in V4
+
+Start **Above clouds** to see how sunlight passes through the clouds and casts shadows over the reefs. Try **Hotel pass** to fly over the new waterfront, taxiways and hangars. In chase view, bank into a tight turn to see the tail shadows travel across the jet and vapor curl off the wingtips.
+
+In **Settings → Rendering**, Adaptive adjusts resolution as you fly. High detail prioritizes image quality. Performance lowers resolution and the number of cloud samples. For full volumetric lighting, reflections and shadow maps, use a browser with hardware-accelerated WebGL 2. The software renderer uses softer projected views of the same cloud volumes and simpler lighting.
+
 ## Continuous flight
 
 **Continuous** is the default mission. Each downed aircraft triggers a new encounter after two seconds. If you survive, you keep flying and receive fresh missiles and flares when the next opponent arrives. If you go down, you return over the lagoon. The score shows your kills and losses. Choose **Pause → End flight** to finish and replay the last 20 seconds.
@@ -44,13 +50,14 @@ On a phone, use the left pad to fly, slide THR for power and drag the right pad 
 
 ## Flight views
 
-The title above is original cover art. These four frames came from the WebGL renderer with the flight overlays hidden and cameras positioned to check the scenery and aircraft.
+The title above is original cover art. These matching views come from the game renderer with flight overlays hidden. Select a frame for the full-size view.
 
-| Banked cockpit | Coastal pass |
+| V3 | V4 |
 | --- | --- |
-| ![Tomcat cockpit over a reef](docs/cockpit.webp) | ![Hotel and palm trees seen through the canopy](docs/hotel.webp) |
-| **Chase camera** | **Forward sight** |
-| ![Twin-engine fighter chasing a banked rival](docs/chase.webp) | ![Pursuit over the airfield](docs/pursuit.webp) |
+| ![Above the clouds in V3](https://raw.githubusercontent.com/benclawbot/top-gunfight/98f83411fce305c366430cd91004a9cc174768d8/docs/chase.webp) | ![Above the clouds in V4](docs/chase.webp) |
+| ![The hotel pass in V3](https://raw.githubusercontent.com/benclawbot/top-gunfight/98f83411fce305c366430cd91004a9cc174768d8/docs/hotel.webp) | ![The hotel pass in V4](docs/hotel.webp) |
+| ![Banked cockpit in V3](https://raw.githubusercontent.com/benclawbot/top-gunfight/98f83411fce305c366430cd91004a9cc174768d8/docs/cockpit.webp) | ![Banked cockpit in V4](docs/cockpit.webp) |
+| ![Pursuit in V3](https://raw.githubusercontent.com/benclawbot/top-gunfight/98f83411fce305c366430cd91004a9cc174768d8/docs/pursuit.webp) | ![Pursuit in V4](docs/pursuit.webp) |
 
 ## Run and test
 
@@ -81,6 +88,12 @@ convert island.ppm -quality 94 dist/albedo.webp
 
 The simulation advances in 1/120-second steps. The camera computes the target direction in aircraft coordinates and eases back to the sight as that angle closes. Moving your head never aims the weapons. A separate forward acquisition check controls missile readiness. Cloud banks and terrain can break visual contact.
 
-WebGL 2 and a WebAssembly software renderer share the scene, aircraft geometry, terrain, and camera transforms. The cockpit combines curved textured surfaces with 3D interior parts and live instrument overlays. The Tomcat center mirror uses a separate rear view. Flight dynamics, weapons and damage are game approximations. The cockpit controls are decorative. Frame rate varies by hardware, particularly in software rendering.
+WebGL 2 and a WebAssembly software renderer share the scene, aircraft geometry, terrain, and camera transforms. The cockpit combines curved textured surfaces with 3D interior parts and live instrument overlays. The Tomcat mirrors sample a separate rear view. The camera, controls and aircraft motion work the same way on both renderers. Flight dynamics, weapons and damage are game approximations. The cockpit controls are decorative. Frame rate varies by hardware, particularly in software rendering.
 
 [Art and library credits](dist/credits.txt) · [Barlow license](dist/barlow-license.txt) · [Three.js license](dist/three-license.txt)
+
+## Rendering notes
+
+The WebGL renderer builds three local density volumes, integrates their shading toward the sun at startup and samples them along the view ray in flight. A projected opacity texture carries cloud shadows onto the ocean and island. A static depth map covers the airfield and buildings. A separate moving map follows the player aircraft. A short position history records both wingtips for replay. The visible cloud contours approximate the flight model’s simpler visibility checks.
+
+Visual references include the [DCS volumetric weather paper](https://www.digitalcombatsimulator.com/upload/medialibrary/4be/i4yclzs5ict5bkd1pe4bxrz0zqz1dffz/Volumetric_Weather_White_Paper.pdf), [X-Plane’s lighting notes](https://developer.x-plane.com/2021/11/photometric-lighting-what-is-it-and-why-do-we-need-it/) and [Microsoft Flight Simulator 2024’s environment overview](https://www.flightsimulator.com/msfs2024-preorder-now-available/). The implementation and cloud volumes were made for this game.

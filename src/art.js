@@ -45,7 +45,8 @@ function skin(m,rings,k,steps=24,offset=0,metal=0){
  m.grid(steps,rings.length-1,(u,v,i,j)=>{
  let [z,w,h,y,x=offset]=rings[j],a=2*pi*u;return [x+w*Math.sin(a),y+h*Math.cos(a),z]
  },(u,v,i,j)=>{let a=(i-.5)*pi*2/steps
- return tint(k,(.66+.23*Math.cos(a)+.21*Math.sin(a)+.07*Math.cos(2*a)+(j%2)*.04)*(metal&&i%2?.74:1))})
+ let paint=tint(k,(.77+.142*Math.cos(a)+.045*Math.sin(a)+.026*Math.cos(2*a)+(j%2)*.021)*(metal&&i%2?.74:1))
+ return k===color(0x497186)?(paint&0xffffff)|0x66000000:paint})
 }
 function wing(m,path,c,thickness=.12){
  let bot=path.map(([x,y,z])=>[x,y-thickness,z])
@@ -94,10 +95,49 @@ export function aircraft(r,h){
  for(let j of [.42,.69,.88]){
  let p=Math.abs(j)
  w.face([a*L*p,.54-p*.2,-.68+p*3.29],[a*L*(p+.006),.54-p*.2,-.68+p*3.29],[a*L*(p+.006),.54-p*.2,3.32+p*.28],[a*L*p,.54-p*.2,3.32+p*.28],tint(c,.54))}
+ // Inspection marks, warning chevrons, segmented slats, national-style
+ // geometric roundels and a navigation lamp on each swept wing.
+ let line=(x,z,u,v,width,col,y=.065)=>{
+  let h=(x)=>.475-.2*x/L+y
+  w.face([a*x,h(x),z],[a*u,h(u),v],[a*u,h(u),v+width],[a*x,h(x),z+width],col)
+ }
+ for(let n=0;n<3;n++)line(.78+n*.23,.8+n*.11,.975+n*.23,.87+n*.11,.075,color(0xe4cc82))
+ line(.48,2.77,L-.2,tip-.67,.029,color(0x374553))
+ line(.37,2.86,L-.2,tip-.58,.024,color(0xc3c6c3))
+ for(let i=0;i<5;i++){
+  const t=.14+i*.152
+  line(L*t,-.34+3.28*t,L*(t+.13),-.34+3.28*(t+.13),.04,color(0x394659))
+ }
+ for(let i=0;i<3;i++)line(L-1.43+i*.16,e-.41,L-1.32+i*.16,e-.353,.058,color(0x343a3b))
+ const cx=L*.60,cz=h?2.36:2.39
+ line(cx-.95,cz-.13,cx+.95,cz-.13,.26,color(0x374350),.076)
+ for(let [r1,r2,z,k] of [[.46,.46,.085,0x354350],[.345,.135,.094,0xdbe0db]]){
+  let mid=w.point(a*cx,.475-.2*cx/L+z,cz)
+  let ring=[]
+  for(let i=0;i<10;i++){
+    let t=i*pi/5,r=i%2?r2:r1,x=cx+Math.sin(t)*r
+    ring.push(w.point(a*x,.475-.2*x/L+z,cz-Math.cos(t)*r))
+  }
+  for(let i=0;i<10;i++)w.tri(mid,ring[i],ring[(i+1)%10],color(k))
+ }
  wingParts.push(paint(w,r))
+ // Ring petals and the dark circumferential nozzle bands.
+ for(let [z,t] of [[6.56,.848],[7.34,.807],[7.62,.8],[8.18,.679]]){
+  skin(body,[[z,t,t,-.09],[z+.062,t-.003,t-.003,-.09]],color(0x302d31),32,x)
+ }
+ for(let i=0;i<24;i++){
+   let pt=(t,r,z)=>[x+Math.sin(t)*r,-.09+Math.cos(t)*r,z]
+   let t=i*pi/12
+   body.face(pt(t,.841,7.53),pt(t+.232,.841,7.53),pt(t+.224,.66,8.26),pt(t+.018,.66,8.26),tint(steel,.83+.27*Math.cos(t)))
+ }
  let motor=new Mesh()
  skin(motor,[[8.26,.545,.545,-.09],[8.29,.438,.438,-.09]],color(0xe35014),30,x)
- skin(motor,[[8.29,.42,.42,-.09],[8.3,.22,.22,-.09],[8.31,0,0,-.09]],color(0xff9234),30,x)
+ skin(motor,[[8.29,.42,.42,-.09],[8.3,.22,.22,-.09],[8.31,0,0,-.09]],color(0xb43011),30,x)
+ for(let n=0;n<22;n++){
+  let pt=(r,angle)=>[x+Math.sin(angle)*r,-.09+Math.cos(angle)*r,8.319]
+  let t=n*2*pi/22
+  motor.face(pt(.408,t),pt(.408,t+.083),pt(.09,t+.13),pt(.09,t),color(0xe6651e))
+ }
  engines.push(motor.bake(r))
  
  let m=new Mesh
@@ -151,7 +191,7 @@ export function environment(r,heights,ground){
  new Uint32Array(r.memory.buffer,lod.b,l.t.length).set(l.t)}
  chunks.push({p:vec(x0*62.5+1000,peak*.5,z0*62.5+1000),radius:Math.hypot(1415,peak*.5),m:baked,lod})
  }
- let town=new Mesh,shade=new Mesh,plants=new Mesh,street=new Mesh,palms=new Mesh
+ let detailRand=random(5335),town=new Mesh,shade=new Mesh,plants=new Mesh,street=new Mesh,palms=new Mesh
  function road(x,z,w,d,k=0x535b63,h=9.6){
  street.quad(...[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>street.point(x+u*w/2,h,z+v*d/2,(x+u*w/2)*.041,(z+v*d/2)*.041)),color(k))}
  function block(x,z,w,h,d,c=base){
@@ -159,7 +199,19 @@ export function environment(r,heights,ground){
  let u=x-w/2,v=z+d/2
  let top=y+h
  // Roof membrane, perimeter coping, utility boxes and edge shadows.
- road(x,z,w-.44,d-.44,0xc9c5bb,top+.13)
+ let roof=detailRand()
+ road(x,z,w-.44,d-.44,h>48?0xe9e5d7:roof<.18?0xa35e41:roof<.37?0x89969a:roof<.62?0xd4c59f:0xc9c5bb,top+.13)
+ if(h<48&&roof>.42){
+  for(let j=0;j<3;j++){
+   let at=x+w*.17+j*1.98
+   town.box(at,top+.34,z-d*.25,1.88,.28,4.35,color(0xcfd2d3))
+   town.box(at,top+.51,z-d*.25,1.7,.15,4.18,color(0x28455a))
+  }
+ }
+ if(h>12){
+  for(let j=0;j<4;j++)town.box(x-w*.33+j*2.15,top+.69,z+d*.33,1.62,1.13,1.29,color(0xb7b9b8))
+  town.box(x-w*.37,top+2.6,z,.143,5,.143,color(0x777879))
+ }
  for(let j of [-1,1])town.box(x+j*(w*.5-.25),top+.32,z,.44,.69,d,tint(c,1.07))
  town.box(x,top+.55,z+d*.19,w*.138,1.32,d*.23,tint(c,.85))
  town.box(x,top+1.23,z+d*.19,w*.11,.092,d*.18,color(0x536069))
@@ -190,7 +242,32 @@ export function environment(r,heights,ground){
    }
  }}
  }
+ // Parallel taxiway, exits, hangar aprons, touchdown zones and rubber marks.
+ road(-602,1040,68,2820,0x867e70,9.3)
  road(-602,1040,62,2820,0x41444a)
+ road(-507,1040,18,2730,0x5f6262,9.4)
+ for(let z of [-280,40,630,1040,1530,1970,2350]){
+  road(-546,z,79,18,0x626568,9.46)
+  road(-545,z,77,.43,0xf7b849,9.68)
+ }
+ road(-507,1040,.55,2722,0xfedf5f,9.75)
+ for(let a of [-1,1]){
+  road(-602+8*a,1080,4.5,2420,0x393e43,9.72)
+  for(let j=0;j<3;j++)for(let end of [-1,1]){
+   road(-602+17*a,1040+end*(1090-j*156),j===0?6:3,j===0?51:26,0xf1f0eb,9.92)
+  }
+ }
+ for(let z of [40,640,1530,2050]){
+  road(-457,z,76,275,0x9d9c94,9.24)
+  for(let k=-1;k<=1;k++){
+   let t=z+78*k
+   town.box(-445,15,t,41,12,51,color(0xa6aeae))
+   town.box(-465.7,14,t,.8,10,46,color(0x344656))
+   town.box(-445,21.13,t,42,.61,52,color(k===0?0x9daaad:0xd9d3c4))
+   for(let j=0;j<4;j++)town.box(-445,21.52,t-19+j*12,32,.31,2,color(0x607481))
+   road(-479,t,22,.58,0xffd350,9.8)
+  }
+ }
  for(let i=-325;i<2390;i+=68)road(-602,i,2.6,33,0xffffff,9.83)
  for(let i=-1;i<=1;i+=2){road(-602+i*29,1040,.9,2800,0xf6e9a1,10);for(let n=0;n<6;n++)road(-602+i*(3+4*n),2370,2,45,0xffffff,9.9)}
  for(let i=0;i<3;i++){
@@ -215,7 +292,18 @@ export function environment(r,heights,ground){
  town.box(x+3,10.66,Z,2,1.4,4,color([0xf64222,0x28698b,0xeeeeee][j%3]))
  }}}
  block(-35,1245,32,91,73);block(-33,1170,33,32,55);block(-31,1309,28,21,32)
- road(2,1245,20,48,0x31c9e8,10.2)
+ // Waterfront pools, courtyards, footpaths and terraces.
+ for(let z of [82,426,778,1245,1623,1950,2185]){
+  road(6,z,57,79,0xdacdb6,10.01)
+  road(8,z,25,54,0xfffaed,10.1)
+  road(8,z,22,51,0x1ac7d9,10.17)
+  for(let j=-3;j<=3;j++){
+   town.box(26,10.42,z+j*8,3.8,.72,1.22,color(0xffefd8))
+   town.box(30,11.58,z+j*8,.15,3,.15,color(0x55514b))
+   town.box(30,13.07,z+j*8,3.2,.26,3.2,color(j%2?0xf35636:0xfff9d1))
+  }
+ }
+ road(43,1100,3.8,2430,0xd8bc90,8.5)
  road(-65,1250,112,212,0xc1bcb2,9.34)
  for(let k=0;k<3300;k++){
  let x=rand()*3400-3350,z=rand()*7400-3200
@@ -245,5 +333,33 @@ export function environment(r,heights,ground){
  plants.tri(a,plants.point(x+X,y+h*.68,z+Z),plants.point(x+X*.57+Z*.38,y+h*1.08,z+Z*.57-X*.38),color(j%2?0x485f21:0x688330))}
  shade.face([x-2,y+.55,z-2],[x+2,y+.55,z+2],[x-h+3,y+.55,z+5],[x-h-5,y+.55,z+2],rgb(12,21,14,100))
  }
- return {chunks,palms:palms.bake(r),street:street.bake(r,14),city:town.bake(r),trees:plants.bake(r),shadows:shade.bake(r,9)}
+ // Broadleaf trees between residential rows. Crown facets use sun-facing
+ // colour and share the same light-space shadow pass with the buildings.
+ for(let i=0;i<910;i++){
+  const X=-391+128*(i%3)+96,Z=detailRand()*2560-175
+  let x=X+detailRand()*19,z=Z,y=ground(x,z)
+  if((z+145)%175<11||(z+145)%175>167||y<5||x>-59&&Math.abs(z-1245)<140)continue
+  let h=5+detailRand()*11,r=2+detailRand()*4
+  let c=color([0x67902e,0x517722,0x324f20,0x48782d,0x738a26][i%5])
+  let trunk=plants.point(x,y+.57*h,z)
+  plants.tri(trunk,plants.point(x-.27,y,z+.25),plants.point(x+.27,y,z-.25),color(0x5d5038))
+  plants.tri(trunk,plants.point(x+.27,y,z+.25),plants.point(x-.27,y,z-.25),color(0x5d5038))
+  // Broken, overlapping crowns keep the silhouettes irregular from above.
+  for(let j=0;j<4;j++){
+   let t=1.98*j+i
+   let X=j?x+r*.62*Math.cos(t):x,Z=j?z+r*.6*Math.sin(t):z
+   let Y=y+h*(j?.68+.12*detailRand():.83),R=r*(j?.5+detailRand()*.36:.85)
+   let top=plants.point(X,Y+.71*R,Z),low=plants.point(X,Y-1.11*R,Z),ring=[]
+   for(let k=0;k<8;k++){
+    let u=k*pi*.25+i*.12,radius=R*(.75+detailRand()*.48)
+    ring.push(plants.point(X+radius*Math.cos(u),Y+R*(.47*detailRand()-.37),Z+radius*Math.sin(u)))
+   }
+   for(let k=0;k<8;k++){
+    let bright=.98+.14*Math.cos(k*pi*.25+i*.12)-j*.075
+    plants.tri(top,ring[k],ring[(k+1)%8],tint(c,bright))
+    plants.tri(low,ring[k],ring[(k+1)%8],tint(c,.6*bright))
+   }
+  }
+ }
+ return {chunks,palms:palms.bake(r),street:street.bake(r,14),city:town.bake(r),trees:plants.bake(r,15),shadows:shade.bake(r,9)}
 }

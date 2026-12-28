@@ -1,4 +1,5 @@
-import {Q,V,vec,qrot,forward,clamp,sat,rad,pi,blend,damp,local,cloudbank,random,field} from './sim.js'
+import {makeWeather,NX,NY,NZ,VARIANTS} from './weather.js'
+import {Q,V,vec,qrot,forward,clamp,sat,rad,pi,blend,damp,local,cloudbank,random,field,wingWake,WAKE_SAMPLES} from './sim.js'
 import {pipeline} from './gpu.js'
 import {Matrix4} from 'three'
 import {aircraft,environment,color,rgb,Mesh} from './art.js'
@@ -15,7 +16,17 @@ function gen(r){
  let a=new Uint32Array(r.memory.buffer,r.texture(idx,w,h),w*h)
  for(let y=0;y<h;y++)for(let x=0;x<w;x++)a[y*w+x]=fn(x/w,y/h,x,y)
  }
- make(6,512,512,(x,y)=>rgb(255*sat(.28+f(x*5,y*6)*sat(Math.min(x,y,1-x,1-y)*8)),0,0))
+ // Tiled slopes for independently moving short and long wind waves.
+ const wave=new Float32Array(512*512)
+ for(let j=0;j<512;j++)for(let i=0;i<512;i++){
+  const u=i/512,v=j/512
+  wave[i+512*j]=n(u*256,v*256)+.82*n(v*256,u*256)+1.4*n(u*256+v*256,v*256)
+ }
+ make(6,512,512,(x,y,i,j)=>{
+  const dx=wave[((i+1)&511)+j*512]-wave[((i+511)&511)+512*j]
+  const dz=wave[i+((j+1)&511)*512]-wave[i+((j+511)&511)*512]
+  return rgb(255*sat(.28+f(x*5,y*6)*sat(Math.min(x,y,1-x,1-y)*8)),128+dx*104,128+dz*104)
+ })
  make(14,512,512,(x,y,i,j)=>{
  let v=202+rand()*22+f(18*x,18*y)*29+f(3*x,3*y)*21
  if(i%128===0||j%128===0)v-=36
@@ -29,14 +40,15 @@ function gen(r){
  make(13,1024,1024,(x,y,i,j)=>{
  let a=i%128,b=(j+(Math.floor(i/128)%2)*57)%202
  let panel=183+25*n(x*7,y*9)+28*f(x*11,y*11)+rand()*13
- if((a<2||b<2))panel*=.45
+ if((a<2||b<2))panel*=.68
  if(a===3||b===3)panel+=27
- if((a===5||a===122)&&b%8<2||b===5&&a%8<2)panel*=.44
- if(a>41&&a<85&&b>20&&b<73&&(b<23||a<44||a>81||b>70))panel*=.48
- if(a>52&&a<76&&b>32&&b<43&&b%4<2)panel*=.27
+ if((a===5||a===122)&&b%8<2||b===5&&a%8<2)panel*=.56
+ if(a>41&&a<85&&b>20&&b<73&&(b<23||a<44||a>81||b>70))panel*=.69
+ if(a>52&&a<76&&b>32&&b<43&&b%4<2)panel*=.48
  return rgb(panel,panel,panel)})
  make(12,512,512,(x,y,i,j)=>{
  let a=i%64,b=j%80,v=28+rand()*12
+ const id=(Math.floor(j/80)*7+Math.floor(i/64)*11)%8
  if(a<3||b<3)v=13
  if(a===4||b===4)v=53
  if(b>9&&b<15&&a%5>1&&a>14&&a<51)v=195
@@ -44,7 +56,16 @@ function gen(r){
  if(d<21)v=12
  if(d<18)v=78-b*.7
  if(d<15)v=25+rand()*13
- if(d<10&&Math.abs(a-32+(b-42)*.43)<2)v=226
+ if(d<12&&Math.abs((a-32)*Math.cos(id)+(b-42)*Math.sin(id))<1.6)v=226
+ if(d>11&&d<14&&Math.sin(12*Math.atan2(b-42,a-32))>.75)v=178
+ if(id===4||id===6||id===2){
+  if(a>9&&a<56&&b>20&&b<58)v=17
+  if(a>14&&a<53&&b>26&&b<51){
+    if(id===6&&b%4<1&&a%8>1)return rgb(30,182,117)
+    if(id===4&&b%9<3&&a%10<7)return rgb(208,164,92)
+    if(id===2&&a%12<9)return rgb(73,83,86)
+  }
+ }
  if(b>68&&b<72&&a>16&&a<48&&a%3)v=155
  if(i<64&&d<14)return rgb(169,28,21)
  return rgb(v,v+4,v+8)})
@@ -88,7 +109,7 @@ export class Gaze{
  }
 }
 export async function makeView(parent){
- let {instance:{exports:r}}=await WebAssembly.instantiate(await (await fetch('render.wasm')).arrayBuffer())
+ let {instance:{exports:r}}=await WebAssembly.instantiate(await (await fetch('render.wasm?v=4')).arrayBuffer())
  let canvas=document.createElement('canvas'),ctx,buf=r.memory.buffer
  let cpu=r,textures=[]
  r={...cpu,texture(i,w,h){let p=cpu.texture(i,w,h);textures[i]={w,h,p};return p}}
@@ -129,18 +150,71 @@ export async function makeView(parent){
  panels.face([a*.23,-.52,-.59],[a*.50,-.405,-.59],[a*.50,-.405,.34],[a*.23,-.53,.34],-1)
  panels.face([a*.52,-.411,-.739],[0,-.411,-.739],[0,-.83,-.53],[a*.51,-.83,-.53],-1)
  // Lower console bezels
- for(let j=0;j<6;j++)tub.box(a*(.046+j*.067),-.465,-.625,.058,.021,.036,color(j===1?0x9c2021:0x303743))
+ for(let j=0;j<6;j++){
+  const k=a*(.046+j*.067)
+  tub.box(k,-.465,-.625,.058,.021,.036,color(0x191d21))
+  tub.box(k,-.467,-.601,.045,.013,.012,color(j===1?0xb42b22:0x303743))
+  tub.box(k,-.466,-.593,.028,.0025,.005,color(j===1?0xffbe53:0xaeb6ad))
+  tub.box(k+.021,-.469,-.596,.003,.003,.004,color(0x888d91))
+ }
  }
  tub.box(0,-.65,-.25,.04,.45,.04,color(0x4f5659));tub.box(0,-.41,-.25,.082,.14,.083,color(0x11151c));tub.box(.018,-.34,-.21,.032,.03,.03,color(0xfb2721))
  let shell=tub.bake(r,10),side=panels.bake(r,12),harness=seat.bake(r,11)
   let glow=[],cloud=[]
  for(let k=0;k<8;k++){let m=new Mesh().grid(1,1,(u,v)=>[u-.5,.5-v,0],(k+1)*31);cloud.push(m.bake(r,7));glow.push(m.bake(r,8))}
  let worldMatrix=new Float32Array(buf,r.matrix(),16),identity=new Matrix4()
- let W,H,F,pix,cam,inverse,rot,front,gpu=false
+ let W,H,F,pix,cam,inverse,rot,front,gpu=false,softwareClouds
+ function prepareFallback(){
+  if(softwareClouds)return
+  // Flatten the same lit volumes into profile and overhead views only for
+  // software rendering. Keep the smaller puff texture for missiles and smoke.
+  const {pixels,shade,size}=makeWeather(),layers=[]
+  const noise=new Uint8Array(buf,textures[6].p,512*512*4)
+  for(let z=0;z<512;z++)for(let x=0;x<512;x++)
+   noise[4*(x+z*512)]=shade[Math.round(x*1.5)+size*Math.round(z*1.5)]
+  const atlas=new Uint32Array(buf,cpu.texture(7,512,512),512*512)
+  const puffs=new Uint32Array(buf,textures[7].p,512*256)
+  for(let j=0;j<128;j++)for(let i=0;i<256;i++)atlas[j*512+i]=puffs[j*1024+i*2]
+  for(let index=0;index<=VARIANTS*2;index++){
+   let x0=(index%2)*256,y0=(index>>1)*128
+   const frames=[]
+   for(let k=0;k<8;k++){
+    const m=new Mesh().grid(1,1,(u,v)=>[u-.5,.5-v,0,(x0+1+u*253)/511,(y0+1+v*125)/511],(k+1)*31)
+    frames.push(m.bake(cpu,7))
+   }
+   if(index===0){cloud=frames;continue}
+   layers.push(frames)
+   let overhead=index>VARIANTS,base=((index-1)%VARIANTS)*NX*NY*NZ
+   for(let j=0;j<128;j++)for(let i=0;i<256;i++){
+    let alpha=0,light=0,ambient=0
+    const xx=Math.floor(i*NX/256)
+    for(let k=0;k<(overhead?NY:NZ);k++){
+     let z=overhead?Math.floor(j*NZ/128):NZ-1-k,y=overhead?NY-1-k:NY-1-Math.floor(j*NY/128)
+     const idx=2*(base+xx+NX*(y+NY*z)),weight=(1-alpha)*pixels[idx]*.00058
+     alpha+=weight;light+=weight*pixels[idx+1];ambient+=weight*y/NY
+    }
+    const den=Math.max(.001,alpha),v=125+(.48*light+56*ambient)/den
+    atlas[x0+i+512*(y0+j)]=rgb(v,v+17,v+36,Math.round(alpha*252))
+   }
+   // Filter the projected cells in texture space once to keep their edges soft.
+   const layer=new Uint8Array(atlas.buffer,atlas.byteOffset+4*(x0+512*y0),4*(127*512+256))
+   const temp=layer.slice()
+   for(let j=2;j<126;j++)for(let i=8;i<1016;i++){
+    let k=j*2048+i
+    temp[k]=(layer[k-8]+4*layer[k-4]+6*layer[k]+4*layer[k+4]+layer[k+8])/16
+   }
+   for(let j=2;j<126;j++)for(let i=8;i<1016;i++){
+    let k=j*2048+i
+    layer[k]=(temp[k-4096]+4*temp[k-2048]+6*temp[k]+4*temp[k+2048]+temp[k+4096])/16
+   }
+  }
+  softwareClouds=layers
+ }
+
  try{
   let gl=canvas.getContext('webgl2',{alpha:false,antialias:true,preserveDrawingBuffer:false,powerPreference:'high-performance'})
   if(gl?.createShader){
-   let backend=pipeline(gl,buf,textures,worldMatrix)
+   let backend=pipeline(gl,buf,textures,worldMatrix,land)
    gpu=true;r={...r,...backend}
    // Context loss can otherwise leave a frozen canvas while the jet keeps flying.
    // Keep the loaded scene and run the same pass on the software renderer.
@@ -149,11 +223,11 @@ export async function makeView(parent){
     let fallback=document.createElement('canvas')
     ctx=fallback.getContext('2d',{alpha:false,desynchronized:true})
     canvas.replaceWith(fallback);canvas=fallback
-    gpu=false;r=cpu;W=H=0;reflected=-10
+    gpu=false;r=cpu;W=H=0;reflected=-10;prepareFallback()
    },{once:true})
   }
  }catch(err){console.warn('Graphics fallback',err);canvas=document.createElement('canvas')}
- if(!gpu)ctx=canvas.getContext('2d',{alpha:false,desynchronized:true})
+ if(!gpu){prepareFallback();ctx=canvas.getContext('2d',{alpha:false,desynchronized:true})}
  parent.append(canvas)
  function draw(m,model=identity,light=1,highlight=0){
  worldMatrix.set((model===identity?inverse:new Matrix4().multiplyMatrices(inverse,model)).elements)
@@ -175,16 +249,53 @@ export async function makeView(parent){
  if(a.msl>k)draw(j.missiles[k],b.clone().multiply(mat(vec(side*3,-.13,1.47))))
  if(!inside&&a.rpm>.62&&a.engine!==side){
  draw(j.engines[k],b);let glowP=vec(side*j.d,-.09,8.47).applyMatrix4(b)
- let l=a.rpm>.99?4.5:2.8
- billboard(glow[a.rpm>.99?7:5],glowP,l)
- if(a.rpm>1)for(let i=1;i<=5;i++)billboard(glow[6-i],vec(side*j.d,-.09,8.4+i*.52).applyMatrix4(b),2-i*.1)
+ let l=a.rpm>.99?3.5:1.85+.24*a.rpm
+ billboard(glow[a.rpm>.99?7:4],glowP,l)
+ if(a.rpm>1)for(let i=1;i<=9;i++){
+  let length=(a.rpm-1)*3.2+.22
+  billboard(glow[Math.max(0,7-i)],vec(side*j.d,-.09,8.36+i*length).applyMatrix4(b),1.82-.057*i)
+ }
  }
  if(Math.abs(a.g)>4){
  for(let i=0;i<5;i++){
- let pos=vec(side*(2.5+i*.74),.68,1+i*.7).applyMatrix4(b)
+ let pos=vec(side*(2.5+i*.61),.65,.85+i*.64).applyMatrix4(b)
  billboard(cloud[0],pos,3.9,1.1)}
  }
  }}
+ // Two tapered ribbons per aircraft. Each point is a previous wingtip
+ // in world space, so vortices unwind behind a rolling or banking jet.
+ let wakeMesh=new Mesh()
+ for(let i=0;i<2*WAKE_SAMPLES;i++)wakeMesh.face([0,0,0],[0,0,0],[0,0,0],[0,0,0],0)
+ const wake=wakeMesh.bake(r,9)
+ const wakeV=new Float32Array(buf,wake.a,wake.count*5),wakeT=new Uint32Array(buf,wake.b,wake.n*4)
+ function vapor(p,t){
+  if(!p.wake||p.dead||p.p.distanceTo(cam)>2300)return
+  const path=[wingWake(p,t),...p.wake]
+  let k=0
+  for(const key of ['left','right']){
+   let prev=null
+   for(let i=0;i<path.length;i++){
+    const pt=path[i][key],age=sat((t-path[i].t)*1.5)
+    let tangent=i?pt.clone().sub(path[i-1][key]):p.v.clone().negate()
+    if(tangent.lengthSq()<.001)tangent=p.v.clone().negate()
+    let width=tangent.cross(cam.clone().sub(pt)).normalize().multiplyScalar(.074+age*.54)
+    const pair=[pt.clone().add(width),pt.clone().sub(width)]
+    if(prev){
+     let alpha=path[i].strength*(1-age)**1.39
+     let tint=rgb(237,249,255,Math.round((gpu?76:31)*alpha))
+     wakeT[k*8+3]=wakeT[k*8+7]=tint
+     let j=20*k
+     for(const v of [prev[0],prev[1],pair[1],pair[0]]){
+       wakeV[j]=v.x;wakeV[j+1]=v.y;wakeV[j+2]=v.z;j+=5
+     }
+     k++
+    }
+    prev=pair
+   }
+  }
+  worldMatrix.set(inverse.elements)
+  r.draw(wake.a,wake.count,wake.b,k*2,9,1,-1,true)
+ }
  let reflected=-10
  function render(s,g,pr,width,height,res){
  let a=s.a,b=s.b,ar=width/height
@@ -212,6 +323,19 @@ export async function makeView(parent){
  rot=rot.clone().multiply(qrot(.135/magnif,0,0))
  F=Math.max(H*1.05,Math.min(W,H*2.2))*.5/Math.tan(pr.lens*rad*.5)*magnif
  }
+ if(gpu){
+  const light=vec(.754,.592,-.283).normalize()
+  const transform=new Matrix4().lookAt(light,zero,vec(0,1,0)).setPosition(a.p).invert()
+  const projection=new Matrix4().makeScale(1/12,1/12,-1/12).multiply(transform)
+  const model=mat(a.p,a.q),j=jets[a.type],parts=[[j.body,model]]
+  for(let k=0;k<2;k++){
+   let side=k?1:-1
+   const wing=model.clone().multiply(mat(vec(side*2.1,0,0),qrot(0,a.type?0:-side*a.sweep*.69,0)))
+   parts.push([j.w[k],wing])
+   if(!a.tail||k)parts.push([j.tail[k],model])
+  }
+  r.jetShadow(projection,parts)
+ }
  if(!external&&a.type===0&&(Math.abs(s.time-reflected)>.14||s.time===0)){
  reflected=s.time
  let rear=mat(cam,a.q.clone().multiply(qrot(.018,pi,0)))
@@ -229,23 +353,29 @@ export async function makeView(parent){
  for(let ch of land.chunks)if(vis(ch.p,ch.radius))draw(ch.p.distanceToSquared(cam)>41000000?ch.lod:ch.m)
  if(cam.length()<13000&&vis(vec(-250,0,1000),1800)){
   draw(land.street);draw(land.city)
-  if(cam.length()<5900){draw(land.trees);draw(land.palms);draw(land.shadows)}
+  if(cam.length()<5900){draw(land.trees);draw(land.palms);if(!gpu)draw(land.shadows)}
  }
  renderJet(b,g,false);renderJet(a,g,!external)
+ if(external)vapor(a,s.time)
+ if(a.los)vapor(b,s.time)
  let haze=0
- for(let c of cloudbank){
- let d=c.pos.distanceTo(cam)
- if(d<c.w*.43)haze=Math.max(haze,sat((.43-d/c.w)*3))
- if(d>17000||!vis(c.pos,c.w*.57)||d<c.w*.12)continue
- let t=clamp(Math.round(5*sat((18000-d)/5400)*sat((d/c.w-.12)*3)),0,7)
- billboard(cloud[t],c.pos,c.w,c.w*.53)
- if(d<12000){
- let seed=c.pos.z*.031
- for(let k=0;k<4;k++){
- let w=c.w*(.29+.16*Math.sin(seed+k))
- let p=vec(.36*Math.sin(5.47*k+seed),.087*Math.sin(seed+k*2.7),.38*Math.cos(seed+k*3.11)).multiplyScalar(c.w).add(c.pos)
- billboard(cloud[t],p,w,w*.69)
- }}
+ if(gpu)r.clouds(camera,2*F/W,2*F/H,pr.quality===1?.59:res<.81?.78:1)
+ else{
+  const up=vec(0,1,0),q=new Q().setFromRotationMatrix(new Matrix4().lookAt(cam,cam.clone().add(front),up))
+  for(let i=0;i<cloudbank.length;i++){
+   let c=cloudbank[i],d=c.pos.distanceTo(cam)
+   if(d<c.w*.37)haze=Math.max(haze,sat((.37-d/c.w)*3.1))
+   if(d>17900||!vis(c.pos,c.w*.69)||d<c.w*.10)continue
+   let angle=Math.abs(c.pos.y-cam.y)/d
+   let weight=sat((18000-d)/5000)*sat((d/c.w-.1)*3)
+   const top=sat((angle-.37)*3.9)
+   for(let j=0;j<2;j++){
+    const alpha=weight*(j?top:1-top)
+    if(alpha<.06)continue
+    let m=softwareClouds[i%VARIANTS+j*VARIANTS][clamp(Math.round(alpha*8)-1,0,7)]
+    draw(m,mat(c.pos,q,vec(c.w,c.w*(.5+.47*angle),1)))
+   }
+  }
  }
  for(let e of s.effects){
  let age=1-e.life/e.max

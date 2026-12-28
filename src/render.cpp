@@ -55,7 +55,8 @@ static float ct,alt;
 static U rear[192*64];
 API void capture(){
  for(int i=0;i<64;i++)for(int x=0;x<192;x++)rear[192*i+x]=fb[192*i+191-x];}
-inline U sea(float d){return mix(rgb(11,53,107),rgb(154,200,234),cl((d-800)*.000035f)*249);}
+inline float haze(float d){float x=1+maxf(0,d-200)*.000032f;return 1-1/(x*x);}
+inline U sea(float d){return mix(rgb(8,51,119),rgb(161,208,248),haze(d)*253);}
 
 API void start(int w,int h,float focal,float clock,float height){
  W=w;H=h;F=focal;ct=clock;alt=height;
@@ -80,6 +81,7 @@ API void start(int w,int h,float focal,float clock,float height){
  c=sample(tex[0],U0,vv);
  if(uu<.048f||uu>.952f)c=mix(c,sample(tex[0],1-U0,vv),int(128*(1-minf(uu,1-uu)/.048f)));
  if(vv<.29f)c=mix(c,rgb(10,62,132),cl((.29f-vv)*5)*255);
+ if(vv>.89f)c=mix(c,rgb(161,208,248),cl((vv-.89f)/.058f)*255);
  }
  fb[i]=mix(c,0xffddfaff,cl(lerp(gl,glow,n))*256);depth[i]=0;
  }}
@@ -117,11 +119,12 @@ inline void raster(SP a,SP b,SP c,U color){
  float d=1/z,aa=u*d,bb=v*d;
  U g=sample(tx,aa,bb);
  bool water=D(g)>R(g)*1.68f&&G(g)>R(g)*1.32f;
- float air=cl((d-800)*.000035f);
+ float air=haze(d);
  if(water){
  int x=(int)(aa*121000+ct*6),y=(int)(bb*218000-ct*9);
- float k=G(tex[4].p[(x&1023)+(y&1023)*1024])*.0027f-.25f;
- float light=1+k*cl(1-d/5500);
+ float k=G(tex[4].p[(x&1023)+(y&1023)*1024])*.0023f-.22f;
+ float swell=(G(tex[6].p[(int(aa*14600-ct*2)&511)+(int(bb*9900+ct*3)&511)*512])-128)*.00074f;
+ float light=1+k*cl(1-d/5900)+swell*cl(1-d/13000);
  if(G(g)<94)g=mix(g,rgb(9,53,109),cl((94-G(g))*.03f)*190);
  g=col(R(g)*light,G(g)*light,D(g)*light);
  }else if(d<3600){
@@ -129,20 +132,30 @@ inline void raster(SP a,SP b,SP c,U color){
  float t=1+(G(rock)-105)*.0042f*(1-d/3600);
  g=col(R(g)*t,G(g)*t,D(g)*t);
  }
- U shade=tex[6].p[(int(aa*925+ct*.9f)&511)+(int(bb*925)&511)*512];
+ U shade=sample(tex[6],aa*.80f+.10f,bb*.80f+.10f);
  int alpha=R(shade);
- if(alpha>74)g=mix(g,rgb(5,25,63),(alpha-74)*.77f);
- out=mix(g,rgb(154,200,234),air*249);
+ if(alpha>4)g=mix(g,rgb(5,26,60),alpha*.42f);
+ out=mix(g,rgb(161,208,248),air*249);
  float border=maxf(absf(aa-.5f),absf(bb-.5f));
  if(border>.438f)out=mix(out,sea(alt*d*sqrtf_(1+((aa-.5f)*(aa-.5f)+(bb-.5f)*(bb-.5f)))/maxf(alt,1)),cl((border-.438f)*16.13f)*256);
  }else if(mode==1||mode==2){
  float tu=u/z,tv=v/z;
  int x=int(cl(tu)*(tx.w-1)),yy=int(cl(tv)*(tx.h-1));
  U c1=tx.p[x+yy*tx.w];if(!c1)continue;
+ if(x>0&&yy>0&&x+1<tx.w&&yy+1<tx.h){
+ U *m=tx.p+x+yy*tx.w;
+ if(m[1]&&m[tx.w]&&m[tx.w+1])c1=sample(tx,tu,tv);
+ }
  float level=lum+fx*(tu-.5f);
- if(mode==1 && D(c1)>R(c1)+39 && D(c1)>G(c1)+24){
+ if(mode==1 && D(c1)>R(c1)+12 && D(c1)>G(c1)+8){
+ float mask=cl((D(c1)-R(c1)-12)/38.f)*cl((D(c1)-G(c1)-8)/25.f);
  float mx=(tu-.402f)*5.12f,my=(tv-.081f)*9.85f;
- if(mx>=0&&mx<1&&my>=0&&my<1)c1=mix(c1,rear[int(mx*192)+192*int(my*64)],230);
+ if(mx>=0&&mx<1&&my>=0&&my<1)c1=mix(c1,rear[int(mx*192)+192*int(my*64)],int(230*mask));
+ else if(tv>.16f&&tv<.56f&&absf(tu-.5f)>.261f){
+ float side=tu>.5f?1:-1;
+ float u0=.5f-side*.27f+(tu-.5f-side*.335f)*2.12f;
+ c1=mix(c1,rear[int(cl(u0)*191)+192*int(cl(.48f+(tv-.38f)*2.54f)*63)],int(155*mask));
+ }
  }
  if(tu>.422f&&tu<.578f&&tv>.288f&&tv<.555f&&mode==1)level*=.88f;
  if(G(c1)>R(c1)*1.5f)level=1;
@@ -153,6 +166,10 @@ inline void raster(SP a,SP b,SP c,U color){
  if(alpha==0)continue;
  fb[i]=mix(fb[i],k,alpha*(color&255)>>8);continue;
  }else if(mode==9){out=mix(fb[i],color,color>>24);fb[i]=out;continue;}
+ else if(mode==15){
+ float t=.763f+.37f*(color&255)/104.f;
+ out=col(R(color)*t,G(color)*t,D(color)*t);
+ }
  else if(mode==14){
  U k=tx.p[(int(u/z*512)&511)+((int(v/z*512)&511)<<9)];
  float s=R(k)*.00488f;
@@ -160,7 +177,8 @@ inline void raster(SP a,SP b,SP c,U color){
  }
  else if(mode==13){
  U k=tx.p[(int(u/z*1024)&1023)+((int(v/z*1024)&1023)<<10)];
- float s=(R(k)+52)*.00394f*lum;
+ float s=(R(k)+41)*.00394f*lum;
+ if((color>>24)<158)s=.84f;
  out=col(R(color)*s+fx,G(color)*s+fx,D(color)*s+fx);
  }
  else if(mode>=11){

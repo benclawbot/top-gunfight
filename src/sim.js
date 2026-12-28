@@ -59,6 +59,15 @@ function fly(a,u,dt,assist){
  a.v.y-=(1-lift)*dt*.22
  a.v.setLength(s);a.speed=s;a.p.addScaledVector(a.v,dt)
 }
+// Position sampled from the actual wing sweep rather than the fuselage center.
+// The short immutable history also belongs to each recorded replay frame.
+export const WAKE_SAMPLES=20
+export function wingWake(p,t){
+ const sweep=p.type?0:p.sweep*.69,span=(p.type?6.6:9.55)-2.1,tip=p.type?3.87:4.06
+ const cs=Math.cos(sweep),sn=Math.sin(sweep),X=2.1+span*cs-tip*sn,Z=tip*cs+span*sn
+ const tipAt=side=>vec(X*side,.27,Z).applyQuaternion(p.q).add(p.p)
+ return {t,left:tipAt(-1),right:tipAt(1),strength:sat((Math.abs(p.g)-3.4)/3.3)*sat((p.speed-85)/88)}
+}
 export const FREE=2, CONTINUOUS=3
 export function flightPrefs(saved={}){
  // Single duels used to be the default, so old saves contain mode 0 even
@@ -229,6 +238,11 @@ export class Duel{
  for(let p of [a,b]){
  if(p.dead){p.v.y-=dt*23;p.p.addScaledVector(p.v,dt);p.q.multiply(qrot(0,0,dt));continue}
  fly(p,p===a?u:cpu,dt,p!==a||!this.cfg.expert)
+ if(this.n%4===0&&(Math.abs(p.g)>3.4||p.wake)){
+  const wake=wingWake(p,this.time)
+  p.wake=[wake,...(p.wake||[]).slice(0,WAKE_SAMPLES-1)]
+  if(!p.wake.some(x=>x.strength>0))p.wake=null
+ }
  if(p.p.y<this.ground(p.p.x,p.p.z)+2)this.hurt(p,110,'Terrain')
  else if(p.p.y<102&&Math.abs(p.p.x+35)<19&&Math.abs(p.p.z-1245)<39)this.hurt(p,110,'Hotel impact')
  if(p.engine&&this.n%5===0)this.fx('smoke',p.p,vec(0,4,0),3,8)
