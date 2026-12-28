@@ -14,6 +14,8 @@ Fly a Tomcat or a Super Hornet over a tropical island. Choose Continuous combat,
 
 Choose **Quick duel** for a single encounter or **Three rounds** for a fixed series. These still have limited ammunition and a result screen after each encounter.
 
+In every combat mode, if the rival flies into the terrain or a building, a replacement joins the same round. You keep your score. A victory requires a cannon or missile kill, or an engine fire caused by a hit.
+
 ## First flight
 
 Select **Pursuit** under **Start** to begin behind the opponent with weapons live. Press **X** on your controller to lock the fighter. Follow it through the canopy, then bank and pull back to turn the aircraft. As you line up, the pilot looks forward again. Hold **A** for the cannon or press **B** when the missile indicator reads **READY**. Press **LB** to release flares when you hear the incoming warning.

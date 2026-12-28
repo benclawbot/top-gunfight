@@ -165,3 +165,36 @@ test('holding A beyond 20 seconds reloads the cannon only on continuous flights'
  simulate(s,22,{fire:true});assert.equal(s.a.rounds,0);assert.ok(s.a.reload>0)
  simulate(s,4,{fire:true});assert.ok(s.a.rounds>0&&s.a.rounds<650);assert.equal(s.outcome,null)
 })
+test('the coastal opponent recovers from the dive that used to give a zero-hit win at 20.6 s',()=>{
+ for(const mode of [0,1,CONTINUOUS]){
+  let s=new Duel({mode,air:1,entry:0,round:1,level:0},terrain)
+  const rival=s.b
+  simulate(s,24)
+  assert.equal(s.hits,0);assert.equal(s.outcome,null)
+  assert.equal(s.b,rival);assert.ok(!rival.dead)
+  assert.equal(s.wins,0);assert.equal(s.waves,1)
+ }
+})
+test('uncredited impacts replace the rival without ending a duel, adding points or refilling limited ammo',()=>{
+ for(const mode of [0,1,CONTINUOUS,FREE])for(const impact of ['Terrain','Hotel impact']){
+  let s=new Duel({mode,round:1},terrain)
+  const pilot=s.a,rival=s.b
+  simulate(s,18);pilot.msl=1;pilot.flares=3
+  s.hurt(rival,110,impact);simulate(s,3)
+  assert.equal(s.outcome,null);assert.equal(s.a,pilot);assert.notEqual(s.b,rival)
+  assert.equal(s.wins,0);assert.equal(s.losses,0);assert.equal(s.hits,0)
+  assert.equal(s.cause,'');assert.equal(s.waves,2)
+  if(!s.continuous){assert.equal(pilot.msl,1);assert.equal(pilot.flares,3)}
+ }
+})
+test('prior hits do not credit a replacement crash, and a real hit can still settle that same round',()=>{
+ for(const mode of [0,1]){
+  const s=new Duel({mode,round:1},terrain)
+  s.hurt(s.b,18,'Cannon');s.hurt(s.b,110,'Terrain');simulate(s,2.1)
+  assert.equal(s.outcome,null);assert.equal(s.wins,0)
+  s.hurt(s.b,105,'Engine fire');simulate(s,2.1)
+  assert.equal(s.outcome,null);assert.equal(s.wins,0)
+  s.hurt(s.b,72,'Missile');s.hurt(s.b,30,'Engine fire');simulate(s,2.1)
+  assert.equal(s.outcome,'Victory');assert.equal(s.cause,'Engine fire')
+ }
+})
