@@ -361,5 +361,5 @@ export function environment(r,heights,ground){
    }
   }
  }
- return {chunks,palms:palms.bake(r),street:street.bake(r,14),city:town.bake(r),trees:plants.bake(r,15),shadows:shade.bake(r,9)}
+ return {chunks,palms:palms.bake(r),street:street.bake(r,14),city:town.bake(r,4),trees:plants.bake(r,15),shadows:shade.bake(r,9)}
 }

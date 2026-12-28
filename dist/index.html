@@ -3,7 +3,7 @@
 <link rel="stylesheet" href="style.css"></head><body>
 <div id="world"></div><canvas id="hud"></canvas>
 <main id="menu">
-<picture><source media="(max-aspect-ratio: 1/1)" srcset="portrait.png"><img alt="Top Gunfight" src="hero.png"></picture>
+<picture><source media="(max-aspect-ratio: 1/1)" srcset="portrait.png"><img alt="Top Gunfight" src="hero.png"><canvas id="modelPreview" aria-hidden="true"></canvas></picture>
 <section id="hangar">
 <div class="line"><span class="stripe"></span><strong>FLIGHT SETUP</strong><i></i><span id="padState">SOLO</span></div>
 <div class="sortie">
@@ -17,8 +17,8 @@
 <nav id="bar" hidden><button id="pause" aria-label="Pause">Ⅱ</button><button id="cam">CHASE</button><button id="lock">LOCK</button><button id="eye">TRACK</button><button id="fs" aria-label="Fullscreen">⛶</button></nav>
 <section id="touch" hidden>
 <div id="left" class="stick"><i></i><span>FLIGHT</span></div><div id="right" class="stick"><i></i><span>LOOK</span></div>
-<div id="power"><i></i><span>THR</span></div><button id="gun">GUN</button><button id="missile">MSL</button><button id="flare">FLARE</button></section>
+<div id="power"><i></i><span>THR</span></div><button id="gun">GUN</button><button id="missile">MSL</button><button id="flare">FLARE</button><button id="bomb" hidden>BOMB</button><button id="gear" hidden>GEAR</button><button id="nextTarget" hidden>NEXT</button></section>
 <div id="modal" hidden><article id="card"></article></div>
 <div id="error" hidden></div>
 <script>window.onerror=function(m,s,l){let e=document.getElementById('error');e.hidden=false;e.textContent=m+' · '+l};window.onunhandledrejection=e=>onerror(String(e.reason),'',0)</script>
-<script defer src="game.js?v=5"></script></body></html>
+<script defer src="game.js?v=7"></script></body></html>

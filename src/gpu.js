@@ -1,5 +1,6 @@
 import {WAKE_SAMPLES} from './sim.js'
 import {makeWeather,skyPass,canopyRainPass} from './weather.js'
+import {postfx} from './post.js'
 // WebGL 2 pipeline sharing the same triangle lists and scene graph as the CPU path.
 const vs=`#version 300 es
 precision highp float;
@@ -115,7 +116,7 @@ vec3 ocean(vec3 p,vec3 n,vec3 col,float d,float shadow){
  body+=vec3(.008,.066,.122)*(.5+swell)*deep;
  body*=1.+wave*.93+(swell-.42)*(.14+.24*shore);
  float fres=.039+.8*pow(sat(1.+n.y),4.);
- vec3 sky=mix(vec3(.648,.798,.96),vec3(.03,.24,.58),sat(refl.y*1.65));
+ vec3 sky=skyColor(refl);
  vec3 c=mix(body,sky,fres);
  // Wide reflection lobe, individual wave glints and surf around the reef.
  float l=max(0.,dot(refl,sun));
@@ -128,6 +129,7 @@ vec3 ocean(vec3 p,vec3 n,vec3 col,float d,float shadow){
  c+=vec3(1.,.959,.822)*spec*(1.-.94*shadow);
  return c;
 }
+float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 void main(){
  vec3 n=normalize(ray);
  vec3 view=mode==-1?n:toWorld*n;
@@ -178,7 +180,8 @@ void main(){
   c=mist(c,view,min(32500.+.24*d,d));
  }else if(mode==1||mode==2){
   vec4 v=texture(skin,st,-.39);
-  if(v.a<.47)discard;
+  a=clamp((v.a-.47)/max(fwidth(v.a),.001)+.5,0.,1.);
+  if(a<=0.)discard;
   c=v.rgb/max(.82,v.a);
   float mirrorMask=smoothstep(.035,.18,c.b-c.r)*smoothstep(.028,.102,c.b-c.g);
   vec2 m=(st-vec2(.402,.081))*vec2(5.12,9.85);
@@ -204,6 +207,30 @@ void main(){
  }else if(mode==9){
    a=color.a;
    if(lighting.y<0.)a*=1.-smoothstep(.0,.51,abs(st.x-.5));
+ }
+ else if(mode==4){
+  vec3 p=eye+toWorld*ray,dir=normalize(toWorld*ray);
+  vec3 nw=normalize(cross(dFdx(p),dFdy(p)));if(dot(nw,dir)>0.)nw=-nw;
+  bool wall=abs(nw.y)<.5;
+  float facade=step(.55,dot(c,vec3(.3,.6,.1)))*step(12.5,p.y);
+  c*=.80+.30*max(dot(nw,sun),0.);
+  c*=.92+.16*texture(noiseMap,p.xz*.9+p.y*.7).r;
+  c*=.93+.14*texture(noiseMap,p.xz*.07+p.y*.05).r;
+  if(wall&&facade>0.){
+   float t=abs(nw.x)>abs(nw.z)?p.z:p.x;
+   vec2 cell=vec2(t/2.1,p.y/3.8),f=fract(cell);
+   float w=step(.18,f.x)*step(f.x,.82)*step(.28,f.y)*step(f.y,.78);
+   float blurAmount=sat(max(fwidth(cell.x),fwidth(cell.y))*2.-.5);
+   w=mix(w,.32,blurAmount);
+   c=mix(c,vec3(.10,.17,.23)+.06*hash(floor(cell)),w);
+   if(w>.5){
+    vec3 refl=reflect(dir,nw);
+    float fres=.08+.92*pow(1.-max(dot(-dir,nw),0.),5.);
+    c=mix(c,skyColor(refl),fres*.48);
+    c+=vec3(1.,.9,.72)*pow(max(dot(refl,sun),0.),300.)*2.2;
+   }
+  }
+  c=mist(c,dir,length(ray));
  }
  else if(mode==13){
   vec3 norm=normalize(normal);
@@ -273,13 +300,18 @@ export function pipeline(gl,mem,textures,world,land){
  const U={}
  for(let key of 'skin grass rock noiseMap mirrorView matrix lens mode lighting clock height sunlight skyShade skyTex toWorld eye cityDepth jetDepth lightProj'.split(' '))U[key]=gl.getUniformLocation(pr,key)
  const G=gl.TEXTURE_2D,bind=t=>gl.bindTexture(G,t)
+ const aniso=gl.getExtension('EXT_texture_filter_anisotropic')
+ const maxAniso=aniso?Math.min(8,gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)):1
  function texture(w,h,p,wrap=false,mip=true){
   let t=gl.createTexture();bind(t)
   gl.texImage2D(G,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,p)
   for(let a of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(G,a,wrap?gl.REPEAT:gl.CLAMP_TO_EDGE)
   gl.texParameteri(G,gl.TEXTURE_MIN_FILTER,mip?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR)
   gl.texParameteri(G,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
-  if(mip)gl.generateMipmap(G)
+  if(mip){
+   gl.generateMipmap(G)
+   if(aniso)gl.texParameterf(G,aniso.TEXTURE_MAX_ANISOTROPY_EXT,maxAniso)
+  }
   return t
  }
  let tex=textures.map(({w,h,p},i)=>texture(w,h,new Uint8Array(mem,p,w*h*4),[4,5,6,13,14].includes(i)))
@@ -299,6 +331,7 @@ export function pipeline(gl,mem,textures,world,land){
  gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,dep)
  if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('mirror buffer')
  gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+ const post=postfx(gl)
  ;['skin','grass','rock','noiseMap','mirrorView'].forEach((key,i)=>{
   gl.uniform1i(U[key],i);gl.activeTexture(gl.TEXTURE0+i);bind([tex[0],tex[4],tex[5],tex[6],rear][i])
  });gl.activeTexture(gl.TEXTURE0)
@@ -414,7 +447,8 @@ export function pipeline(gl,mem,textures,world,land){
  return {
  start(w,h,f,time,alt,reflect=false){
   gl.activeTexture(gl.TEXTURE4);bind(reflect?tex[0]:rear);gl.activeTexture(gl.TEXTURE0)
-  gl.bindFramebuffer(gl.FRAMEBUFFER,reflect?fb:null)
+  if(reflect||!post)gl.bindFramebuffer(gl.FRAMEBUFFER,reflect?fb:null)
+  else post.begin(w,h)
   gl.viewport(0,0,w,h)
   gl.disable(gl.BLEND);trans=false;gl.depthMask(true)
   gl.clear(gl.DEPTH_BUFFER_BIT)
@@ -460,6 +494,7 @@ export function pipeline(gl,mem,textures,world,land){
   rain(time,w,h,speed,intensity);
   gl.enable(gl.DEPTH_TEST);gl.useProgram(pr);
  },
+ finish(bloom){post?.end(bloom)},
  draw(a,count,b,num,mode,light,hi,dynamic=false){
   let m
   if(dynamic){
@@ -476,6 +511,7 @@ export function pipeline(gl,mem,textures,world,land){
   }else m=cache.get(b)||mesh(a,count,b,num,mode)
   let alpha=mode>=7&&mode<=9
   if(alpha!==trans){trans=alpha;gl.depthMask(!alpha);if(alpha)gl.enable(gl.BLEND);else gl.disable(gl.BLEND)}
+  if(mode===1||mode===2)gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);else gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE)
   gl.uniformMatrix4fv(U.matrix,false,world);gl.uniform1i(U.mode,mode);gl.uniform2f(U.lighting,light,hi)
   bind(tex[mode]||tex[0]);gl.bindVertexArray(m.vao)
   if(m.idx)gl.drawElements(gl.TRIANGLES,num*3,gl.UNSIGNED_INT,0)

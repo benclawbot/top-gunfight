@@ -47,8 +47,8 @@ export function instruments(canvas){
  }
  function radar(){dot(0,0,41,green,1);dot(0,0,21,green,.6)
  for(let i=0;i<8;i++){c.rotate(pi/4);line(0,37,0,42,green,1)}
- let v=local(a,b.p),k=38/Math.max(1500,s.dist)
- if(a.los&&!b.dead)dot(v.x*k,v.z*k,3,green,0)
+ let k=38/Math.max(1500,s.dist)
+ for(const bogey of s.bogeys||[b])if(!bogey.dead){let v=local(a,bogey.p),q=38/Math.max(1500,a.p.distanceTo(bogey.p));if(bogey===b)dot(v.x*q,v.z*q,3,green,0);else dot(v.x*q,v.z*q,2,'#ffd45c',0)}
  c.rotate(s.time*1.8);line(0,0,0,40,green,1)}
  screen(a.type?.328:.499,a.type?.81:.846,a.type?.099:.09,()=>{
  c.save();c.rotate(-bank)
@@ -94,6 +94,13 @@ export function instruments(canvas){
  let pred=b.p.clone().addScaledVector(b.v.clone().sub(a.v),s.dist/990);pred.y+=4.905*(s.dist/990)**2
  let pp=pt(pred);if(lim(pp)){line(target.x,target.y,pp.x,pp.y,'#92ffcf69',1);dot(pp.x,pp.y,5,green,1.4)}
  }}
+ if(s.cfg.missionId&&s.objective){
+  const missionPoint=s.phase==='recovery'?s.recovery:s.objective.p,mark=pt(missionPoint),inside=lim(mark)
+  c.save();c.strokeStyle=s.phase==='recovery'?'#70eaff':'#ffb84b';c.fillStyle=c.strokeStyle;c.lineWidth=2
+  if(inside){c.beginPath();c.moveTo(mark.x,mark.y-9);c.lineTo(mark.x+8,mark.y);c.lineTo(mark.x,mark.y+9);c.lineTo(mark.x-8,mark.y);c.closePath();c.stroke();line(mark.x-13,mark.y,mark.x-7,mark.y,c.strokeStyle,2);line(mark.x+7,mark.y,mark.x+13,mark.y,c.strokeStyle,2);label(s.phase==='recovery'?'RTB':'OBJ',mark.x,mark.y-20,c.strokeStyle,13)}
+  else{const dx=mark.x-mid,dy=mark.y-h/2,angle=Math.atan2(dy,dx),radius=Math.min(w,h)*.34,x=mid+Math.cos(angle)*radius,y=h/2+Math.sin(angle)*radius;c.translate(x,y);c.rotate(angle);line(-8,-6,4,0,c.strokeStyle,3);line(4,0,-8,6,c.strokeStyle,3)}
+  c.restore();label('SORTIE '+String(s.missionKills+1).padStart(2,'0')+' / '+String(s.missionTotal).padStart(2,'0'),mid,sm?126:82,'#9feaff',14)
+ }
  if(a.flash>0&&lim(sight)){c.save();c.globalAlpha=.47;fireGlow(X-h*.049,Y+h*.065,h*.095);c.restore()}
  let countdown=Math.max(0,360-Math.floor(s.time)),time=s.cfg.mode===FREE?'FREE':s.cfg.mode===CONTINUOUS?s.wins+' – '+s.losses:Math.floor(countdown/60)+':'+String(countdown%60).padStart(2,'0')
  let y0=sm?27:30
@@ -101,12 +108,12 @@ export function instruments(canvas){
  if(pr.fps)label(fps+' FPS · '+view.renderer,w-90,y0+28,cyan,14)
  let weapon=s.cfg.rules?'GUNS':!a.msl?'EMPTY':!s.armed?'HOLD':a.ready>=1?'READY':a.ready?'ACQ':'SEARCH'
  let x0=sm?mid-152:mid-200,y=touch?(sm?68:34):h-27
- let info=[speed+' KT',alt+' FT',Math.round(a.power*100)+'%', 'G '+a.rounds,...(s.cfg.rules?[]:['M '+a.msl,'F '+a.flares,weapon])]
+ let info=[speed+' KT',alt+' FT',Math.round(a.power*100)+'%', 'G '+a.rounds,...(s.cfg.rules?[]:['M '+a.msl,'F '+a.flares,weapon]),...(a.bombs?['B '+a.bombs]:[])]
  let width=sm?Math.min(w-18,345):touch?367:446
  if(touch&&!sm&&w<1090)y=69
  x0=mid-width/2
  slab(x0,y-14,width,28)
- let weights=s.cfg.rules?[1,1.1,1,1]:[1.07,1.26,.91,.94,.66,.66,1.08],total=weights.reduce((a,b)=>a+b)
+ let weights=s.cfg.rules?[1,1.1,1,1]:[1.07,1.26,.91,.94,.66,.66,1.08,...(a.bombs?[.62]:[])],total=weights.reduce((a,b)=>a+b)
  info.forEach((v,i)=>{let l=width*weights[i]/total;label(v,x0+l/2,y,v==='READY'?green:i>3?cyan:'white',sz);x0+=l})
  if(!touch&&!sm)label(a.g.toFixed(1)+' G    /    '+String(Math.round(heading)%360).padStart(3,'0')+'°',17,h-24,'white',16,'left')
  if(g.zoom>1.02)label(g.zoom.toFixed(1)+'×',w-17,sm?102:h-24,cyan,16,'right')

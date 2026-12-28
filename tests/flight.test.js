@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import {FREE,CONTINUOUS,flightPrefs,Duel,vec,forward,qrot,rad,field,lineVisible,cloudbank,local} from '../src/sim.js'
 import {Gaze} from '../src/view.js'
 import {Controller} from '../src/pad.js'
+import {loadoutFor} from '../src/missions.js'
 const terrain=field(new Int16Array(Uint8Array.from(fs.readFileSync('dist/height.bin')).buffer))
 function simulate(s,seconds,input={}){for(let i=0;i<Math.round(120*seconds)&&!s.outcome;i++)s.step(1/120,input)}
 function gamepad(pressed={},axes=[0,0,0,0]){return {buttons:Array.from({length:17},(_,i)=>({pressed:(pressed[i]||0)>.5,value:pressed[i]||0})),axes}}
@@ -90,8 +91,14 @@ test('terrain and clouds mask contacts. A sustained obstruction breaks tracking'
  assert.equal(lineVisible(p.clone().add(vec(-1300,0,0)),p.clone().add(vec(1300,0,0)),()=>0),false)
 })
 test('the AI fires against an unpiloted player and is passive in free flight',()=>{
- let s=new Duel({round:1},terrain);simulate(s,60);assert.equal(s.outcome,'Aircraft lost');assert.ok(s.b.rounds<650||s.b.msl<2)
+ let s=new Duel({round:1},terrain);simulate(s,90);assert.equal(s.outcome,'Aircraft lost');assert.ok(s.b.rounds<650||s.b.msl<2)
  let f=new Duel({mode:2},terrain);simulate(f,8);assert.equal(f.b.rounds,650);assert.equal(f.b.msl,2)
+})
+test('selected airframes use distinct thrust, turn and published top-speed profiles',()=>{
+ const hornet=new Duel({airframeId:'fa-18f'}),eagle=new Duel({airframeId:'f-15'})
+ assert.equal(hornet.a.performance.maxMach,1.8);assert.equal(eagle.a.performance.maxMach,2.5)
+ assert.ok(eagle.a.performance.thrust>hornet.a.performance.thrust)
+ assert.ok(eagle.a.performance.turn>hornet.a.performance.turn)
 })
 test('all eight entry and aircraft combinations start above ground with a playable camera',()=>{
  for(let air=0;air<2;air++)for(let entry=0;entry<4;entry++){
@@ -174,6 +181,36 @@ test('the coastal opponent recovers from the dive that used to give a zero-hit w
   assert.equal(s.b,rival);assert.ok(!rival.dead)
   assert.equal(s.wins,0);assert.equal(s.waves,1)
  }
+})
+test('mission sorties spawn the selected loadout and separate air-to-air stores from strike stores',()=>{
+ const defense=loadoutFor('deck-shield','fa-18f')
+ const protect=new Duel({missionId:'deck-shield',airframeId:'fa-18f',bogeys:3,missionLevel:3,loadout:defense.selected},terrain)
+ assert.equal(protect.phase,'combat');assert.equal(protect.bogeys.length,3)
+ assert.equal(protect.a.msl,4);assert.equal(protect.a.flares,6);assert.equal(protect.a.bombs,0)
+ const strike=loadoutFor('precision-return','mirage-2000d')
+ const attack=new Duel({missionId:'precision-return',airframeId:'mirage-2000d',bogeys:1,loadout:strike.selected},terrain)
+ assert.equal(attack.a.msl,2);assert.equal(attack.a.bombs,2);assert.equal(attack.a.groundWeaponId,'gbu-12')
+ assert.equal(attack.dropBomb(attack.a),true);assert.equal(attack.a.bombs,1)
+ assert.equal(attack.shots[0].storeId,'gbu-12');assert.equal(attack.shots[0].bomb,true)
+})
+test('carrier and runway mission launches climb safely before neutral controls can cause a ground loss',()=>{
+ for(const [missionId,airframeId] of [['deck-shield','fa-18f'],['runway-guard','f-22']]){
+  const s=new Duel({missionId,airframeId,bogeys:1,loadout:loadoutFor(missionId,airframeId).selected},terrain)
+  simulate(s,3)
+  assert.equal(s.a.dead,false,`${missionId} should not crash during its launch climb`)
+  assert.ok(s.a.p.y>terrain(s.a.p.x,s.a.p.z)+35,`${missionId} should clear terrain during takeoff`)
+ }
+})
+test('mission combat must lead to a real recovery and a breached protected area fails',()=>{
+ const loadout=loadoutFor('deck-shield','fa-18f').selected
+ const s=new Duel({missionId:'deck-shield',airframeId:'fa-18f',bogeys:1,loadout},terrain)
+ s.hurt(s.b,110,'Missile');s.step(1/120)
+ assert.equal(s.phase,'recovery');assert.equal(s.outcome,null)
+ s.a.gear=true;s.a.p.copy(s.recovery);s.a.p.y=s.recovery.y+4;s.a.speed=72;s.a.v=forward(s.a.q).multiplyScalar(72)
+ assert.equal(s.canRecover(),true)
+ const breached=new Duel({missionId:'deck-shield',airframeId:'fa-18f',bogeys:1,loadout},terrain)
+ breached.a.p.set(9000,1000,9000);breached.b.p.copy(breached.objective.p);breached.objective.radius=1e6;breached.step(1/120)
+ assert.equal(breached.outcome,'Mission failed');assert.match(breached.cause,/breached/)
 })
 test('uncredited impacts replace the rival without ending a duel, adding points or refilling limited ammo',()=>{
  for(const mode of [0,1,CONTINUOUS,FREE])for(const impact of ['Terrain','Hotel impact']){

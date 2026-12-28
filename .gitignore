@@ -1,4 +1,4 @@
 node_modules/
-.DS_Store
-*.log
-island.ppm
+public/models/source/
+public/models/chunks/
+dist/models/

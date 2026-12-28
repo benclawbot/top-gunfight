@@ -363,9 +363,11 @@ export async function makeView(parent){
   draw(land.street);draw(land.city)
   if(cam.length()<5900){draw(land.trees);draw(land.palms);if(!gpu)draw(land.shadows)}
  }
- renderJet(b,g,false);renderJet(a,g,!external)
+ for(const bogey of s.bogeys||[b])if(!pr.originalAirframes?.has(bogey.modelId))renderJet(bogey,g,false)
+ if(external){if(!pr.originalAirframes?.has(a.modelId))renderJet(a,g,false)}
+ else if(!pr.originalCockpit)renderJet(a,g,true)
  if(external)vapor(a,s.time)
- if(a.los)vapor(b,s.time)
+ for(const bogey of s.bogeys||[b])if(bogey.los)vapor(bogey,s.time)
  let haze=0
  if(gpu)r.clouds(camera,2*F/W,2*F/H,pr.quality===1?.59:res<.81?.78:1)
  else{
@@ -390,7 +392,7 @@ export async function makeView(parent){
  if(e.kind==='smoke'||e.kind==='trail')billboard(cloud[Math.floor((1-age)*4)],e.p,(3+e.size*age)*2)
  else billboard(glow[Math.floor(7*(1-age))],e.p,e.size*(e.kind==='boom'?age*4+.6:5))
  }
- for(let m of s.shots)if(m.rocket)billboard(glow[7],m.p,7)
+ for(let m of s.shots)if(m.rocket&&!pr.originalStores?.has(m.storeId))billboard(glow[7],m.p,7)
  let body=mat(a.p,a.q),eye=body.clone().multiply(mat(vec(0,1.37,-5.84)))
  if(!external){
  // Optional visual rain is behind all solid cockpit panels, keeping controls crisp.
@@ -398,14 +400,17 @@ export async function makeView(parent){
   if(gpu)r.canopyRain(s.time,W,H,a.speed,.95);
   else paintCanopyRain(pix.data,W,H,s.time,a.speed,.95);
  }
- draw(shell,eye);draw(side,eye);draw(harness,eye)
- let sun=vec(.754,.592,-.283).applyQuaternion(a.q.clone().invert())
- draw(rims[a.type],eye,.91+.2*sun.y,.42*sun.x)
+ if(!pr.originalCockpit){
+  draw(shell,eye);draw(side,eye);draw(harness,eye)
+  let sun=vec(.754,.592,-.283).applyQuaternion(a.q.clone().invert())
+  draw(rims[a.type],eye,.91+.2*sun.y,.42*sun.x)
  }
+ }
+ r.finish?.(pr.quality!==1)
  if(!gpu)ctx.putImageData(pix,0,0)
  const cockpit=(u,v)=>{let x=(u-.5)*2.12,y=(.443-v)*1.193,d=.64-.24*x*x+(v>.53?.06:0)
  return project(vec(x*d,y*d,-d).applyMatrix4(eye))}
- return {project,cam,rot,external,cockpit,haze,front,renderer:gpu?"WebGL":"Software"}
+ return {project,cam,rot,external,cockpit,haze,front,ground,renderer:gpu?"WebGL":"Software"}
  }
  return {render,ground,get canvas(){return canvas},get gpu(){return gpu}}
 }
