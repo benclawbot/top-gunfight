@@ -6,7 +6,38 @@
 
 Fly a Tomcat or a Super Hornet over a tropical island. Choose Continuous combat, a quick duel, a three-round series or free flight with a passive partner. Both aircraft have an adjustable pilot seat, a chase camera and separate zoom levels.
 
-## Graphics in V4
+## Graphics in V5 · Atmosphere
+
+V4 already included ray-integrated 3D cloud volumes on WebGL 2. V5 improves
+their form and shading with varied billows, edge erosion, softer forward
+scattering, cooler undersides and warm sunlit caps. Thin high-altitude cirrus
+and altitude-dependent aerial haze add depth on WebGL. The software fallback
+projects the same density volumes with bilinear resampling and revised lighting.
+
+**Settings → Canopy rain (visual)** enables animated airflow-dependent streaks
+in the pilot view, on either renderer. It is a decorative glass effect rather
+than a precipitation or aerodynamic simulation. The cabin and instruments are
+composited afterward. The FPS indicator now identifies the active renderer.
+Adaptive/Performance/High detail still control the existing bounded cloud sample
+budget. V5 does not introduce temporal reconstruction or dynamic campaign logic.
+
+The graphics-only validation commands are:
+
+```sh
+node --test tests/weather.test.js
+EGL_PLATFORM=surfaceless python3 scripts/check-weather-shaders.py
+```
+
+The optional EGL check needs a local GLES3 implementation. The browser preview
+was checked in software mode; the three shader programs compiled and linked in
+Mesa EGL. Physical hardware frame rate and cloud reconstruction quality have
+not been established.
+
+Reference: [Falcon BMS 4.38.2 release notes](https://wiki.falcon-bms.com/en/changelogs/4-38/update-2)
+for volumetric cloud quality, atmospheric fog and canopy rain. Original
+implementation; no BMS assets or code used.
+
+## Graphics in V4 (previous release)
 
 Start **Above clouds** to see how sunlight passes through the clouds and casts shadows over the reefs. Try **Hotel pass** to fly over the new waterfront, taxiways and hangars. In chase view, bank into a tight turn to see the tail shadows travel across the jet and vapor curl off the wingtips.
 

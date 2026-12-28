@@ -1,4 +1,4 @@
-import {makeWeather,NX,NY,NZ,VARIANTS} from './weather.js'
+import {makeWeather,NX,NY,NZ,VARIANTS,paintCanopyRain} from './weather.js'
 import {Q,V,vec,qrot,forward,clamp,sat,rad,pi,blend,damp,local,cloudbank,random,field,wingWake,WAKE_SAMPLES} from './sim.js'
 import {pipeline} from './gpu.js'
 import {Matrix4} from 'three'
@@ -187,14 +187,22 @@ export async function makeView(parent){
    let overhead=index>VARIANTS,base=((index-1)%VARIANTS)*NX*NY*NZ
    for(let j=0;j<128;j++)for(let i=0;i<256;i++){
     let alpha=0,light=0,ambient=0
-    const xx=Math.floor(i*NX/256)
+    const xf=i*(NX-1)/255,xx=Math.floor(xf),u=xf-xx,xx1=Math.min(xx+1,NX-1)
+    const yf=j*((overhead?NZ:NY)-1)/127,jj=Math.floor(yf),v=yf-jj,jj1=Math.min(jj+1,(overhead?NZ:NY)-1)
     for(let k=0;k<(overhead?NY:NZ);k++){
-     let z=overhead?Math.floor(j*NZ/128):NZ-1-k,y=overhead?NY-1-k:NY-1-Math.floor(j*NY/128)
-     const idx=2*(base+xx+NX*(y+NY*z)),weight=(1-alpha)*pixels[idx]*.00058
-     alpha+=weight;light+=weight*pixels[idx+1];ambient+=weight*y/NY
+     const z=overhead?jj:NZ-1-k,y=overhead?NY-1-k:NY-1-jj;
+     const z1=overhead?jj1:z,y1=overhead?y:NY-1-jj1;
+     const idx=2*(base+xx+NX*(y+NY*z)),idx1=2*(base+xx+NX*(y1+NY*z1));
+     const dx=(xx1-xx)*2;
+     const density=(pixels[idx]*(1-u)+pixels[idx+dx]*u)*(1-v)+(pixels[idx1]*(1-u)+pixels[idx1+dx]*u)*v;
+     const sunlight=(pixels[idx+1]*(1-u)+pixels[idx+dx+1]*u)*(1-v)+(pixels[idx1+1]*(1-u)+pixels[idx1+dx+1]*u)*v;
+     const weight=(1-alpha)*density*.00058;
+     alpha+=weight;light+=weight*sunlight;ambient+=weight*y/NY
     }
-    const den=Math.max(.001,alpha),v=125+(.48*light+56*ambient)/den
-    atlas[x0+i+512*(y0+j)]=rgb(v,v+17,v+36,Math.round(alpha*252))
+    const den=Math.max(.001,alpha),up=ambient/den,lit=light/(255*den)
+    const r=255*(.36+.34*up+.49*lit),g=255*(.45+.30*up+.45*lit),b=255*(.57+.24*up+.37*lit)
+    const roll=v=>Math.min(255,v/(1+Math.max(0,v/255-.88)*.55))
+    atlas[x0+i+512*(y0+j)]=rgb(roll(r),roll(g),roll(b),Math.round(alpha*252))
    }
    // Filter the projected cells in texture space once to keep their edges soft.
    const layer=new Uint8Array(atlas.buffer,atlas.byteOffset+4*(x0+512*y0),4*(127*512+256))
@@ -385,6 +393,11 @@ export async function makeView(parent){
  for(let m of s.shots)if(m.rocket)billboard(glow[7],m.p,7)
  let body=mat(a.p,a.q),eye=body.clone().multiply(mat(vec(0,1.37,-5.84)))
  if(!external){
+ // Optional visual rain is behind all solid cockpit panels, keeping controls crisp.
+ if(pr.canopyRain){
+  if(gpu)r.canopyRain(s.time,W,H,a.speed,.95);
+  else paintCanopyRain(pix.data,W,H,s.time,a.speed,.95);
+ }
  draw(shell,eye);draw(side,eye);draw(harness,eye)
  let sun=vec(.754,.592,-.283).applyQuaternion(a.q.clone().invert())
  draw(rims[a.type],eye,.91+.2*sun.y,.42*sun.x)
@@ -392,7 +405,7 @@ export async function makeView(parent){
  if(!gpu)ctx.putImageData(pix,0,0)
  const cockpit=(u,v)=>{let x=(u-.5)*2.12,y=(.443-v)*1.193,d=.64-.24*x*x+(v>.53?.06:0)
  return project(vec(x*d,y*d,-d).applyMatrix4(eye))}
- return {project,cam,rot,external,cockpit,haze,front}
+ return {project,cam,rot,external,cockpit,haze,front,renderer:gpu?"WebGL":"Software"}
  }
  return {render,ground,get canvas(){return canvas},get gpu(){return gpu}}
 }

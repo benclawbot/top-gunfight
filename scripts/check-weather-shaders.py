@@ -1,0 +1,58 @@
+"""Compile the exact GLSL ES weather programs using an optional EGL/GLES3 driver.
+This checks graphics programs only; no game simulation is started.
+Run: EGL_PLATFORM=surfaceless python3 scripts/check-weather-shaders.py
+"""
+from ctypes import CDLL, CFUNCTYPE, POINTER, byref, c_char_p, c_int, c_uint, c_void_p, create_string_buffer
+from pathlib import Path
+import re
+
+egl = CDLL("libEGL.so.1")
+gl = CDLL("libGLESv2.so.2")
+
+def bind(lib, name, restype, *argtypes):
+    f = getattr(lib, name)
+    f.restype, f.argtypes = restype, argtypes
+    return f
+
+P, I, U = c_void_p, c_int, c_uint
+display = bind(egl, "eglGetDisplay", P, P)(None)
+initialize = bind(egl, "eglInitialize", U, P, POINTER(I), POINTER(I))
+major, minor = I(), I()
+assert display and initialize(display, byref(major), byref(minor)), "EGL display unavailable"
+assert bind(egl, "eglBindAPI", U, U)(0x30A0)
+attrs = (I*13)(0x3033, 1, 0x3040, 0x0040, 0x3024, 8, 0x3023, 8, 0x3022, 8, 0x3021, 8, 0x3038)
+cfg, n = P(), I()
+assert bind(egl, "eglChooseConfig", U, P, POINTER(I), POINTER(P), I, POINTER(I))(display, attrs, byref(cfg), 1, byref(n)) and n.value
+surface = bind(egl, "eglCreatePbufferSurface", P, P, P, POINTER(I))(display, cfg, (I*5)(0x3057,32,0x3056,32,0x3038))
+ctx = bind(egl, "eglCreateContext", P, P, P, P, POINTER(I))(display,cfg,None,(I*3)(0x3098,3,0x3038))
+assert surface and ctx and bind(egl,"eglMakeCurrent",U,P,P,P,P)(display,surface,surface,ctx)
+create = bind(gl,"glCreateShader",U,U)
+source = bind(gl,"glShaderSource",None,U,I,POINTER(c_char_p),POINTER(I))
+compile = bind(gl,"glCompileShader",None,U)
+getiv = bind(gl,"glGetShaderiv",None,U,U,POINTER(I))
+info = bind(gl,"glGetShaderInfoLog",None,U,I,POINTER(I),P)
+newprog = bind(gl,"glCreateProgram",U)
+attach = bind(gl,"glAttachShader",None,U,U)
+link = bind(gl,"glLinkProgram",None,U)
+getprog = bind(gl,"glGetProgramiv",None,U,U,POINTER(I))
+proginfo = bind(gl,"glGetProgramInfoLog",None,U,I,POINTER(I),P)
+def check(path,vertex,fragment):
+    text=Path(path).read_text()
+    program=newprog()
+    for name,kind in [(vertex,0x8B31),(fragment,0x8B30)]:
+        src=re.search(r"const "+name+r"=`(.*?)`",text,re.S)[1].encode()
+        shader=create(kind); pointer=c_char_p(src)
+        source(shader,1,byref(pointer),None);compile(shader)
+        ok=I();getiv(shader,0x8B81,byref(ok))
+        if not ok.value:
+            b=create_string_buffer(4096);info(shader,4096,None,b)
+            raise AssertionError(name+": "+b.value.decode())
+        attach(program,shader)
+    link(program);ok=I();getprog(program,0x8B82,byref(ok))
+    if not ok.value:
+        b=create_string_buffer(4096);proginfo(program,4096,None,b)
+        raise AssertionError(b.value.decode())
+    print(f"{vertex}/{fragment}: compiled and linked")
+check("src/weather.js","cloudVS","cloudFS")
+check("src/weather.js","rainVS","rainFS")
+check("src/gpu.js","vs","fs")

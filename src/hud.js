@@ -98,7 +98,7 @@ export function instruments(canvas){
  let countdown=Math.max(0,360-Math.floor(s.time)),time=s.cfg.mode===FREE?'FREE':s.cfg.mode===CONTINUOUS?s.wins+' – '+s.losses:Math.floor(countdown/60)+':'+String(countdown%60).padStart(2,'0')
  let y0=sm?27:30
  slab(w-92,y0-16,80,32);label(time,w-52,y0,'white',18)
- if(pr.fps)label(fps+' FPS',w-51,y0+28,cyan,14)
+ if(pr.fps)label(fps+' FPS · '+view.renderer,w-90,y0+28,cyan,14)
  let weapon=s.cfg.rules?'GUNS':!a.msl?'EMPTY':!s.armed?'HOLD':a.ready>=1?'READY':a.ready?'ACQ':'SEARCH'
  let x0=sm?mid-152:mid-200,y=touch?(sm?68:34):h-27
  let info=[speed+' KT',alt+' FT',Math.round(a.power*100)+'%', 'G '+a.rounds,...(s.cfg.rules?[]:['M '+a.msl,'F '+a.flares,weapon])]

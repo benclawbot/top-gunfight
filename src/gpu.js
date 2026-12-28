@@ -1,5 +1,5 @@
 import {WAKE_SAMPLES} from './sim.js'
-import {makeWeather,skyPass} from './weather.js'
+import {makeWeather,skyPass,canopyRainPass} from './weather.js'
 // WebGL 2 pipeline sharing the same triangle lists and scene graph as the CPU path.
 const vs=`#version 300 es
 precision highp float;
@@ -71,7 +71,19 @@ vec3 skyColor(vec3 n){
  vec2 t=vec2(.015+u*.97,v);
  vec3 c=textureLod(skyTex,t,0.).rgb;
  if(u<.048||u>.952)c=mix(c,textureLod(skyTex,vec2(1.-t.x,v),0.).rgb,.5*sat(1.-min(u,1.-u)/.048));
- return mix(c,vec3(.025,.19,.477),sat((.3-v)*4.5));
+ c=mix(c,vec3(.025,.19,.477),sat((.3-v)*4.5));
+ // Thin high cirrus: world-direction noise, elongated by upper atmosphere wind.
+ // Applied only above the horizon; no extra geometry or simulation changes.
+ if(n.y>.035){
+   vec2 plane=n.xz/max(.07,n.y);
+   vec2 q=vec2(plane.x+.39*plane.y,plane.y-.17*plane.x);
+   float a=texture(noiseMap,q*vec2(.027,.082)+vec2(.22,.63)).r;
+   float b=texture(noiseMap,q*vec2(.056,.172)+vec2(.67,.17)).r;
+   float streak=smoothstep(.36,.74,a*.76+b*.24);
+   float layer=streak*.24*smoothstep(.035,.19,n.y)*(1.-smoothstep(.66,1.,n.y));
+   c=mix(c,vec3(.78,.85,.93),layer);
+ }
+ return c;
 }
 vec3 horizon(vec3 n){
  float facing=max(0.,dot(n,sun));
@@ -79,8 +91,11 @@ vec3 horizon(vec3 n){
 }
 vec3 mist(vec3 surface,vec3 n,float d){
  // Bluish skylight scatters at shorter distances than the warm solar haze.
- float x=max(0.,d-160.)*.000057*clamp(1.18-.00009*height,.65,1.);
- vec3 air=1.-exp(-x*vec3(.79,.99,1.19));
+ // Exponential atmosphere, denser near the ground with a gentle horizon transition.
+ float altitude=max(0.,height);
+ float lowAir=.32*exp(-altitude/1650.);
+ float x=max(0.,d-160.)*.000044*(.84+lowAir);
+ vec3 air=1.-exp(-x*vec3(.82,1.,1.16));
  return mix(surface,horizon(n),air);
 }
 vec3 ocean(vec3 p,vec3 n,vec3 col,float d,float shadow){
@@ -252,7 +267,7 @@ export function pipeline(gl,mem,textures,world,land){
  if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(pr))
  return pr
  }
- const pr=compile(vs,fs),weather=makeWeather(),sky=skyPass(gl,compile,weather)
+ const pr=compile(vs,fs),weather=makeWeather(),sky=skyPass(gl,compile,weather),rain=canopyRainPass(gl,compile)
  const rot=new Float32Array(9)
  gl.useProgram(pr)
  const U={}
@@ -437,6 +452,13 @@ export function pipeline(gl,mem,textures,world,land){
   gl.bindVertexArray(vaoSky)
   sky(camera,fx,fy,detail)
   gl.useProgram(pr)
+ },
+ canopyRain(time,w,h,speed,intensity){
+  if(intensity<=0)return;
+  gl.enable(gl.BLEND);gl.depthMask(false);trans=true;
+  gl.disable(gl.DEPTH_TEST);gl.bindVertexArray(vaoSky);
+  rain(time,w,h,speed,intensity);
+  gl.enable(gl.DEPTH_TEST);gl.useProgram(pr);
  },
  draw(a,count,b,num,mode,light,hi,dynamic=false){
   let m
