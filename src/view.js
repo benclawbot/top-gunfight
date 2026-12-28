@@ -142,8 +142,15 @@ export async function makeView(parent){
   if(gl?.createShader){
    let backend=pipeline(gl,buf,textures,worldMatrix)
    gpu=true;r={...r,...backend}
-   canvas.addEventListener?.('webglcontextlost',e=>e.preventDefault())
-   canvas.addEventListener?.('webglcontextrestored',()=>{Object.assign(r,pipeline(gl,buf,textures,worldMatrix))})
+   // Context loss can otherwise leave a frozen canvas while the jet keeps flying.
+   // Keep the loaded scene and run the same pass on the software renderer.
+   canvas.addEventListener?.('webglcontextlost',()=>{
+    if(!gpu)return
+    let fallback=document.createElement('canvas')
+    ctx=fallback.getContext('2d',{alpha:false,desynchronized:true})
+    canvas.replaceWith(fallback);canvas=fallback
+    gpu=false;r=cpu;W=H=0;reflected=-10
+   },{once:true})
   }
  }catch(err){console.warn('Graphics fallback',err);canvas=document.createElement('canvas')}
  if(!gpu)ctx=canvas.getContext('2d',{alpha:false,desynchronized:true})
@@ -257,5 +264,5 @@ export async function makeView(parent){
  return project(vec(x*d,y*d,-d).applyMatrix4(eye))}
  return {project,cam,rot,external,cockpit,haze,front}
  }
- return {render,ground,canvas,gpu}
+ return {render,ground,get canvas(){return canvas},get gpu(){return gpu}}
 }

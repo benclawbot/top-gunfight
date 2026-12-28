@@ -59,9 +59,28 @@ function fly(a,u,dt,assist){
  a.v.y-=(1-lift)*dt*.22
  a.v.setLength(s);a.speed=s;a.p.addScaledVector(a.v,dt)
 }
+export const FREE=2, CONTINUOUS=3
+export function flightPrefs(saved={}){
+ // Single duels used to be the default, so old saves contain mode 0 even
+ // when the player never made a mission selection. Migrate once.
+ let mode=saved.mode??CONTINUOUS
+ if(mode===0&&!saved.missionVersion)mode=CONTINUOUS
+ return {...saved,mode,missionVersion:2}
+}
+function levelControl(p,ground,goal){
+ let bank=vec(1,0,0).applyQuaternion(p.q).y,up=vec(0,1,0).applyQuaternion(p.q).y
+ let target=goal
+ for(let i=1;i<=6;i++)target=Math.max(target,ground(p.p.x+p.v.x*i,p.p.z+p.v.z*i)+200)
+ let angle=Math.atan2(bank,up)
+ let rise=clamp((target-p.p.y)*.0012,-.12,.52)
+ return {roll:clamp(angle*1.65),pitch:up>.25?clamp((rise-forward(p.q).y)*3.9):0}
+}
 export class Duel{
  constructor(cfg={},ground=()=>0){
  this.cfg=cfg;this.ground=ground;this.time=0;this.effects=[];this.shots=[];this.events=[];this.seed=random(82+(cfg.round||0)*17);this.n=0;this.lost=0;this.near=false;this.until=0;this.message='';this.outcome=null;this.hits=0;this.decoys=0;this.gunHits=0;this.fin=0;this.cause='';this.lastSeen=null;this.dry=0
+ this.continuous=cfg.mode===CONTINUOUS||cfg.mode===FREE
+ this.wins=0;this.losses=0;this.waveStart=0;this.life=0;this.waves=1;this.kill=false
+ this.initialAssist=cfg.mode===FREE&&!cfg.expert&&(cfg.entry===1||cfg.entry===2)
  let low=cfg.entry===1,high=cfg.entry===2,pursuit=cfg.entry===3,free=cfg.mode===2,alt=low?145:high?4160:pursuit?1320:1680
  let x=low?-240:high?4890:560,z=low?1450:high?3490:3020
  this.a=plane(cfg.air||0,x,alt,z,low?-.16:high?-.13:0,low?-1.05:high?-.43:0)
@@ -117,12 +136,13 @@ export class Duel{
  let part=this.seed()
  if(part<.32)a.tail=1;else if(part<.64)a.wing=this.seed()<.5?-1:1;else a.engine=this.seed()<.5?-1:1
  if(player){this.emit('hit');this.tip(a.engine?'ENGINE FIRE':a.wing?'WING DAMAGE':'STABILIZER HIT')}
- if(a.damage>=100){a.dead=true;this.emit('boom',!player);this.cause=reason;this.fx('boom',a.p,a.v.clone().multiplyScalar(.38),1.6,45)
+ if(a.damage>=100){a.dead=true;this.emit('boom',!player);this.cause=reason;if(!player)this.kill=['Cannon','Missile','Engine fire'].includes(reason);this.fx('boom',a.p,a.v.clone().multiplyScalar(.38),1.6,45)
  for(let i=0;i<18;i++)this.fx('spark',a.p,vec(this.seed()-.5,this.seed()-.5,this.seed()-.5).multiplyScalar(120).addScaledVector(a.v,.4),1.1+this.seed(),3)}
  }
  ai(dt){
  let {a,b,time:t,dist:d,cfg}=this,level=cfg.level??1
- if(cfg.mode===2){return {pitch:0,roll:0,throttle:0}}
+ if(cfg.mode===FREE)return levelControl(b,this.ground,Math.max(800,a.p.y+75))
+ t-=this.waveStart
  let predicted=a.p.clone().addScaledVector(a.v.clone().sub(b.v),Math.min(1,d/1060))
  if(b.los)this.lastSeen=predicted.clone()
  else predicted=this.lastSeen?.clone()||b.p.clone().add(b.v)
@@ -143,15 +163,43 @@ export class Duel{
  if(b.ready>=1&&t>[16,12,8][level]&&d>500&&this.n%41===0&&this.seed()<.23+level*.24)this.launch(b)
  return {roll:roll*(.68+level*.14),pitch:pitch*(.73+level*.13),yaw:clamp(az*1.7),throttle:clamp(((d>1600?1.08:.865)-b.power)*8)}
  }
+ reinforce(){
+ const free=this.cfg.mode===FREE,fallen=this.a.dead,down=this.b.dead
+ // Clear projectiles tied to the previous aircraft before the next encounter.
+ this.shots=[];this.effects=[];this.lastSeen=null;this.lost=0;this.near=false
+ this.fin=0;this.waveStart=this.time;this.waves++
+ if(fallen){
+  this.life++;this.losses++
+  // A level, unobstructed re-entry over the lagoon avoids a repeated low-pass crash.
+  this.a=plane(this.a.type,560,1680,3020,0)
+ }
+ if(!free&&down&&this.kill)this.wins++
+ this.kill=false
+ let a=this.a,f=forward(a.q),az=Math.atan2(-f.x,-f.z)
+ let rel=vec(free?110:260,0,free?-260:-2850).applyQuaternion(qrot(0,az,0))
+ let x=a.p.x+rel.x,z=a.p.z+rel.z
+ let height=Math.max(a.p.y+(free?35:100),this.ground(x,z)+420)
+ this.b=plane(this.b.type,x,height,z,free?az:az+pi)
+ if(!fallen&&!this.cfg.rules){a.msl=2;a.flares=6;a.cool=0;a.flareCool=0}
+ this.b.lock=!free
+ this.dist=a.p.distanceTo(this.b.p)
+ a.los=this.b.los=lineVisible(a.p,this.b.p,this.ground)
+ a.lock=Boolean(this.cfg.auto&&a.los);a.ready=0
+ if(this.cfg.rules)for(let p of [a,this.b])p.flares=p.msl=0
+ this.armed=free||!!this.cfg.open
+ this.tip(free?(fallen?'BACK IN FLIGHT':'FORMATION REJOINED'):
+   (fallen?'BACK IN FLIGHT':'NEW OPPONENT')+'   /   '+this.wins+' – '+this.losses,2.1)
+ this.cause=''
+ }
  step(dt,u={}){
  if(this.outcome)return
  this.time+=dt;this.n++
  let {a,b}=this;this.dist=a.p.distanceTo(b.p)
- if(this.n%6===1){a.los=b.los=lineVisible(a.p,b.p,this.ground)}
+ if(this.n%6===1){a.los=b.los=!a.dead&&!b.dead&&lineVisible(a.p,b.p,this.ground)}
  if(!a.los){this.lost+=dt;if(this.lost>1&&a.lock){a.lock=false;this.tip('VISUAL LOST')}}else this.lost=0
- if(b.dead)a.lock=false
+ if(b.dead||a.dead)a.lock=false
  if(!this.armed){if(this.dist<500)this.near=true
- if(this.time>15||this.near&&local(a,b.p).z>0){this.armed=true;if(!this.cfg.rules)this.tip('MISSILES LIVE')}}
+ if(this.time-this.waveStart>15||this.near&&local(a,b.p).z>0){this.armed=true;if(!this.cfg.rules)this.tip('MISSILES LIVE')}}
  for(let p of [a,b]){
  p.cool-=dt;p.gun-=dt;p.flash-=dt;p.flareCool-=dt
  let target=p===a?b:a
@@ -159,6 +207,14 @@ export class Duel{
  let can=p.lock&&p.msl&&p.los&&this.armed&&p.cool<=0&&angle<.34&&this.dist<5300&&this.dist>75&&!target.dead
  let prev=p.ready;p.ready=can?sat(p.ready+dt*1.55):0
  if(p===a&&p.ready===1&&prev<1)this.emit('ready')
+ }
+ if(this.initialAssist){
+  if(u.roll||u.pitch||u.yaw||this.time>5||this.cfg.expert||this.life)this.initialAssist=false
+  else u={...u,...levelControl(a,this.ground,this.cfg.entry===2?3650:350)}
+ }
+ if(this.continuous&&a.rounds===0&&!a.dead){
+  a.reload=(a.reload??2.5)-dt
+  if(a.reload<=0){a.rounds=650;a.reload=undefined;this.tip('CANNON READY',.75)}
  }
  if(u.fire)this.fire(a,dt)
  let cpu=this.ai(dt)
@@ -200,6 +256,14 @@ export class Duel{
  this.shots=this.shots.filter(m=>m.life>0)
  for(let e of this.effects){e.life-=dt;e.p.addScaledVector(e.v,dt);if(e.kind==='flare'){e.v.multiplyScalar(1-.8*dt);e.v.y-=dt*10}}
  this.effects=this.effects.filter(e=>e.life>0)
+ if(this.continuous){
+  if(a.dead||b.dead){
+   if(!this.fin&&a.dead)this.tip(this.cause.toUpperCase()+'   /   RESPAWNING',1.8)
+   this.fin+=dt
+   if(this.fin>=2)this.reinforce()
+  }
+  return
+ }
  if(a.dead||b.dead){this.fin+=dt;if(this.fin>=2)this.outcome=a.dead&&b.dead?'Draw':a.dead?'Aircraft lost':'Victory'}
  else if(this.cfg.mode!==2){if(a.rounds+b.rounds+a.msl+b.msl===0&&!this.shots.length)this.dry+=dt
  if(this.time>=360||this.dry>=10)this.outcome='Draw'}

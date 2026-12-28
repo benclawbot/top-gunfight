@@ -1,4 +1,4 @@
-import {V,Q,vec,pi,clamp,sat,rad,forward,local} from './sim.js'
+import {FREE,CONTINUOUS,V,Q,vec,pi,clamp,sat,rad,forward,local} from './sim.js'
 const green='#83ffab',gold='#ffd45c',cyan='#75f7ff',warn='#ff4b3b'
 export function instruments(canvas){
  const c=canvas.getContext('2d')
@@ -95,7 +95,7 @@ export function instruments(canvas){
  let pp=pt(pred);if(lim(pp)){line(target.x,target.y,pp.x,pp.y,'#92ffcf69',1);dot(pp.x,pp.y,5,green,1.4)}
  }}
  if(a.flash>0&&lim(sight)){c.save();c.globalAlpha=.47;fireGlow(X-h*.049,Y+h*.065,h*.095);c.restore()}
- let countdown=Math.max(0,360-Math.floor(s.time)),time=s.cfg.mode===2?'FREE':Math.floor(countdown/60)+':'+String(countdown%60).padStart(2,'0')
+ let countdown=Math.max(0,360-Math.floor(s.time)),time=s.cfg.mode===FREE?'FREE':s.cfg.mode===CONTINUOUS?s.wins+' – '+s.losses:Math.floor(countdown/60)+':'+String(countdown%60).padStart(2,'0')
  let y0=sm?27:30
  slab(w-92,y0-16,80,32);label(time,w-52,y0,'white',18)
  if(pr.fps)label(fps+' FPS',w-51,y0+28,cyan,14)
@@ -111,7 +111,7 @@ export function instruments(canvas){
  if(!touch&&!sm)label(a.g.toFixed(1)+' G    /    '+String(Math.round(heading)%360).padStart(3,'0')+'°',17,h-24,'white',16,'left')
  if(g.zoom>1.02)label(g.zoom.toFixed(1)+'×',w-17,sm?102:h-24,cyan,16,'right')
  let incoming=s.shots.find(m=>m.rocket&&m.a===b&&!m.decoy)
- let msg=incoming?'⚠  MISSILE   /   FLARE':a.p.y-s.ground(a.p.x,a.p.z)<96?'PULL UP':a.speed<102?'STALL':s.time<s.until?s.message:''
+ let msg=a.dead&&s.continuous?'RESPAWNING':incoming?'⚠  MISSILE   /   FLARE':a.p.y-s.ground(a.p.x,a.p.z)<96?'PULL UP':a.speed<102?'STALL':a.reload?'RELOADING   /   '+a.reload.toFixed(1)+' S':s.time<s.until?s.message:''
  if(replay)msg='REPLAY    /    '+replay
  if(msg){let y=Math.max(98,h*.177);slab(mid-110,y-14,220,28);label(msg,mid,y,incoming?warn:gold,16)}
  if(a.damage&&!a.dead)label(a.engine?'ENGINE FIRE':a.wing?'WING DAMAGE':'TAIL DAMAGE',mid,h*.76,warn,17)

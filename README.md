@@ -4,7 +4,15 @@
 
 **[Play in your browser](https://top-gunfight.benclawbot.chatgpt.site/)** · [The Project House](https://project-house.benclawbot.chatgpt.site/#/games/top-gunfight)
 
-Fly a Tomcat or a Super Hornet over a tropical island. Choose a quick duel, a three-round series or a free flight with a passive partner. Both aircraft have an adjustable pilot seat, a chase camera and separate zoom levels.
+Fly a Tomcat or a Super Hornet over a tropical island. Choose Continuous combat, a quick duel, a three-round series or free flight with a passive partner. Both aircraft have an adjustable pilot seat, a chase camera and separate zoom levels.
+
+## Continuous flight
+
+**Continuous** is the default mission. Each downed aircraft triggers a new encounter after two seconds. If you survive, you keep flying and receive fresh missiles and flares when the next opponent arrives. If you go down, you return over the lagoon. The score shows your kills and losses. Choose **Pause → End flight** to finish and replay the last 20 seconds.
+
+**Free flight** keeps going when the companion goes down. It rejoins after two seconds. Assisted starts level the jet during the opening bank or dive until you steer. In both continuous modes the cannon reloads after 2.5 seconds when empty.
+
+Choose **Quick duel** for a single encounter or **Three rounds** for a fixed series. These still have limited ammunition and a result screen after each encounter.
 
 ## First flight
 

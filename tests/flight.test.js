@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import {Duel,vec,forward,qrot,rad,field,lineVisible,cloudbank,local} from '../src/sim.js'
+import {FREE,CONTINUOUS,flightPrefs,Duel,vec,forward,qrot,rad,field,lineVisible,cloudbank,local} from '../src/sim.js'
 import {Gaze} from '../src/view.js'
 import {Controller} from '../src/pad.js'
 const terrain=field(new Int16Array(Uint8Array.from(fs.readFileSync('dist/height.bin')).buffer))
@@ -73,7 +73,7 @@ test('target and attacker can use flares and a diverted missile misses',()=>{
  simulate(s,3);assert.equal(s.shots.length,0);assert.equal(a.damage,0)
  }})
 test('an undiverted missile can end a duel',()=>{
- let s=new Duel({mode:2});s.a.lock=true;s.b.p.copy(s.a.p).add(vec(0,0,-640));simulate(s,.8);s.launch(s.a)
+ let s=new Duel({entry:3,round:1});s.a.lock=true;simulate(s,.8);s.launch(s.a)
  s.seed=()=>.98;s.flare(s.b);assert.equal(s.decoys,0);simulate(s,7)
  assert.ok(s.hits>0);assert.ok(s.b.dead);assert.equal(s.outcome,'Victory')
 })
@@ -107,4 +107,61 @@ test('flight and weapons use the same fixed rate independently of the camera',()
  if(n%45===0)g.swap()
  g.step(a,{lookX:.8,lookY:.22,zoom:.8},aimPrefs,1/120)}
  assert.deepEqual(a.a,b.a);assert.deepEqual(a.b,b.b)
+})
+test('new and returning players get continuous mode once and retain later mission choices',()=>{
+ assert.equal(flightPrefs().mode,CONTINUOUS)
+ assert.equal(flightPrefs({mode:0}).mode,CONTINUOUS)
+ for(let mode of [0,1,FREE,CONTINUOUS])assert.equal(flightPrefs({...flightPrefs(),mode}).mode,mode)
+ for(let mode of [1,FREE])assert.equal(flightPrefs({mode}).mode,mode)
+})
+test('unpiloted continuous combat passes the old stopping points in all eight starts',()=>{
+ for(let air=0;air<2;air++)for(let entry=0;entry<4;entry++){
+  let s=new Duel({mode:CONTINUOUS,entry,air,round:1,level:1},terrain)
+  simulate(s,90)
+  assert.equal(s.outcome,null)
+  assert.ok(s.time>89.99&&s.waves>1)
+  assert.ok(Number.isFinite(s.a.p.y))
+ }
+})
+test('no free-flight victory when the formation partner goes down, even past six minutes',()=>{
+ const s=new Duel({mode:FREE,round:1},terrain),pilot=s.a,other=s.b
+ simulate(s,20);s.hurt(other,110,'Terrain');simulate(s,3)
+ assert.equal(s.a,pilot);assert.notEqual(s.b,other);assert.equal(s.wins,0);assert.equal(s.outcome,null)
+ simulate(s,345)
+ assert.equal(s.outcome,null);assert.ok(s.time>367);assert.equal(s.b.msl,2)
+})
+test('above clouds levels out in free flight and pilot inputs immediately override the assist',()=>{
+ for(let air of [0,1]){
+  let s=new Duel({mode:FREE,entry:2,air},terrain)
+  simulate(s,90);assert.equal(s.waves,1);assert.equal(s.outcome,null)
+  let t=new Duel({mode:FREE,entry:2,air},terrain)
+  t.step(1/120,{pitch:.25});assert.equal(t.initialAssist,false)
+ }
+})
+test('a win brings in a new rival without moving the survivor to spawn',()=>{
+ const s=new Duel({mode:CONTINUOUS,entry:3,round:1},terrain)
+ const player=s.a,opponent=s.b
+ simulate(s,1,{fire:true});simulate(s,2)
+ assert.equal(s.a,player);assert.notEqual(s.b,opponent);assert.equal(s.wins,1)
+ assert.equal(s.outcome,null);assert.equal(s.losses,0);assert.ok(!s.b.dead)
+ assert.ok(s.shots.every(m=>m.a===s.a||m.a===s.b))
+})
+test('respawn after loss retains aircraft, guns-only rules and advances the same flight clock',()=>{
+ const s=new Duel({mode:CONTINUOUS,air:1,entry:2,rules:1},terrain)
+ s.hurt(s.a,112,'Terrain');simulate(s,2.1)
+ assert.equal(s.a.type,1);assert.equal(s.a.dead,false);assert.equal(s.a.damage,0)
+ assert.equal(s.losses,1);assert.equal(s.waves,2);assert.equal(s.outcome,null)
+ assert.equal(s.a.msl+s.a.flares+s.b.msl+s.b.flares,0)
+ assert.ok(s.time>2&&s.a.p.y>1400)
+})
+test('holding A beyond 20 seconds reloads the cannon only on continuous flights',()=>{
+ for(let mode of [0,1,FREE,CONTINUOUS]){
+  const s=new Duel({mode,rules:1},terrain)
+  s.a.rounds=1;s.step(1/120,{fire:true});assert.equal(s.a.rounds,0)
+  simulate(s,3)
+  assert.equal(s.a.rounds,s.continuous?650:0)
+ }
+ const s=new Duel({mode:FREE,entry:0},terrain)
+ simulate(s,22,{fire:true});assert.equal(s.a.rounds,0);assert.ok(s.a.reload>0)
+ simulate(s,4,{fire:true});assert.ok(s.a.rounds>0&&s.a.rounds<650);assert.equal(s.outcome,null)
 })
