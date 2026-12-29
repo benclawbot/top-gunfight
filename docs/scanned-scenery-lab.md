@@ -28,11 +28,24 @@ Distant surfaces become exactly the baseline as the texel footprint grows.
 
 ## Validation
 
-`npm run build` succeeds. 17 selected visual tests pass. Native GLES3
+`npm run build` succeeds. 24 selected scenery, visual-readiness and cockpit-art tests passed. Native GLES3
 (llvmpipe) test uses the same shader on synthetic swatches; near mean absolute
 RGB difference 2.706 levels; distant output is bit-identical to baseline.
 See `scripts/render-scanned-proof.py` for reproducible material comparison.
-Not a live game screenshot. Actual Three.js full-scene rendering, hardware
-performance and the complete Swiss streaming view have not been verified.
-Do not interpret the swatches as an actual game before/after or a performance
-benchmark.
+An 800×500 native Chromium/SwiftShader smoke test also rendered the
+production Three.js terrain and building shaders on an isolated synthetic
+village. Both paths linked the same three shader programs without GL errors,
+rendered 11 draws and 92 triangles, and changed no geometry. Default V30
+loaded four local atlas files; the baseline fetched none. Switching the
+material changed 234,815 of 400,000 RGB pixels (mean absolute channel
+difference 1.306 on a 0–255 scale). This is deliberately subtle; a distant
+view is not expected to gain new silhouettes.
+
+These are shader and synthetic-scene comparisons, not pictures of a live
+Swiss flight. Actual geographic streaming coverage, physical-device frame
+time and the on-device appearance remain unverified.
+
+Deployment receipt: V30 is packaged from the complete Site source with its
+existing user-supplied local model chunks copied from public/models into
+dist/models, including the original manifest. The initial incomplete
+archive was not deployed. No model bytes were changed.
