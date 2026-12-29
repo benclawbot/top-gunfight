@@ -45,6 +45,12 @@ The menu and simulator share `src/setup.js`. The catalog in `src/missions.js` an
 
 The hosted Site includes the supplied models. The GitHub checkout keeps the manifest and excludes the large model chunks. To reproduce all aircraft visuals, run `node scripts/pack-models.mjs /path/to/original-glbs` with the ten supplied files before building. Without the pack, the island uses built-in models, Swiss aircraft visuals are incomplete and the optional model integrity test skips.
 
+## V25 — Continuous lower cockpit
+
+Swiss cockpit framing on tall displays could expose the landscape below the lower edge of the photographic instrument atlas. The existing dashboard/canopy geometry and original atlas UVs are retained. An opaque, dark-painted lower cabin floor and short side returns join the panel edge, share its mount/rotation, and disappear with the cockpit in exterior view. This is a visual-only continuation of the cabin; it does not change any flight controls, aircraft geometry, or flight behavior.
+
+Validation uses the two existing photographic cockpit atlases in native GLES3 with the exact shell shader and geometry. Both portrait views (including wider FOV and downward/side look) show no test background in the bottom strip; landscape checks preserve legitimate side windows and test the central half. See `node --test tests/alpine-cabin-shell.test.js` and `EGL_PLATFORM=surfaceless python scripts/render-alpine-cabin-proof.py /tmp/cabin-proof`. The test scene is not a live flight screenshot.
+
 ## V24 — Stable scenery delivery, higher-resolution backdrop
 
 This pass retains the published V23 building/facade materials, foliage, cockpit, sky/exposure and rolling ground-photo overlay. The base imagery now uses a 512 × 512 compositor on desktop (previously 256 × 256) and allows source zoom levels up to 20. Desktop/mobiles use device-clamped anisotropic filtering and mipmaps; mobile retains the 256 × 256 budget. A sample of the actual [SWISSIMAGE](https://www.swisstopo.admin.ch/en/orthoimage-swissimage-10) provider confirmed imagery is available at levels 19 and 20.

@@ -1,0 +1,78 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import * as THREE from 'three'
+import {alpinePanelPoint,lowerCabinPoint,makeLowerCabinShell} from '../src/alpine-cabin-shell.js'
+import {alpineCockpit} from '../src/alpine-cockpit.js'
+const deg=Math.PI/180
+function panelMesh(){
+ const geo=new THREE.PlaneGeometry(1,1,40,22)
+ for(let i=0;i<geo.attributes.position.count;i++){
+  const p=alpinePanelPoint(geo.attributes.uv.getX(i),1-geo.attributes.uv.getY(i))
+  geo.attributes.position.setXYZ(i,p.x,p.y,p.z)
+ }
+ geo.computeBoundingSphere()
+ return new THREE.Mesh(geo,new THREE.MeshBasicMaterial({side:THREE.DoubleSide}))
+}
+function camera(aspect,fov,pitch=0,yaw=0,roll=0,position=[0,0,0]){
+ const span=THREE.MathUtils.clamp(aspect,1.02,2.25)
+ const real=2*Math.atan(Math.tan(fov*deg/2)/span)/deg
+ const cam=new THREE.PerspectiveCamera(real,aspect,.08,250000)
+ cam.position.fromArray(position);cam.rotation.set(pitch*deg,yaw*deg,roll*deg,'YXZ')
+ cam.updateProjectionMatrix();cam.updateMatrixWorld()
+ return cam
+}
+test('lower shell overlaps the original panel trim with no loss of panel geometry',()=>{
+ for(let i=0;i<=40;i++){
+  const a=lowerCabinPoint(i/40,0),b=alpinePanelPoint(i/40,.997)
+  assert.ok(a.distanceTo(b)<1e-8)
+ }
+ const shell=makeLowerCabinShell()
+ assert.equal(shell.material.depthWrite,false)
+ assert.equal(shell.material.depthTest,false)
+ assert.equal(shell.material.transparent,true)
+ assert.equal(shell.material.blending,THREE.NoBlending)
+ assert.equal(shell.renderOrder,9999)
+ shell.geometry.dispose();shell.material.dispose()
+})
+test('bottom rays hit the cabin in portrait, wide FOV, landscape and adjusted lower viewpoints',()=>{
+ const shell=makeLowerCabinShell(),panel=panelMesh()
+ shell.updateMatrixWorld();panel.updateMatrixWorld()
+ const ray=new THREE.Raycaster();ray.near=.08
+ const cases=[
+  ['portrait',camera(925/2048,90)],['portrait max FOV',camera(925/2048,115)],
+  ['landscape',camera(16/9,90)],['landscape max FOV',camera(16/9,115,-24,0,0,[0,.11,.13])],
+  ['lean left',camera(925/2048,115,-24,45,0,[.11,.11,.13])],
+  ['lean right',camera(925/2048,115,-24,-45,0,[-.11,.11,.13])],
+ ]
+ for(const [name,cam] of cases){
+  for(let i=0;i<=20;i++){
+   ray.setFromCamera(new THREE.Vector2(-.98+i*.098,-.98),cam)
+   assert.ok(ray.intersectObject(shell).length||ray.intersectObject(panel).length,name+' '+i)
+  }
+ }
+ // Straight-ahead windshield sky must remain open.
+ const cam=camera(925/2048,90)
+ ray.setFromCamera(new THREE.Vector2(0,.8),cam)
+ assert.equal(ray.intersectObject(shell).length,0)
+ shell.geometry.dispose();shell.material.dispose();panel.geometry.dispose();panel.material.dispose()
+})
+test('real cockpit adapter keeps both original texture choices, projection and external view behavior',()=>{
+ const scene=new THREE.Scene(),calls=[]
+ const source={panelTexture(type){calls.push(type);return{data:new Uint8Array(16).fill(255),w:2,h:2}}}
+ const update=alpineCockpit(scene,source)
+ const a={type:0,p:new THREE.Vector3(10,20,30),q:new THREE.Quaternion()}
+ const shell=scene.getObjectByName('alpine-opaque-lower-cabin')
+ const panel=scene.children.find(m=>m!==shell)
+ assert.equal(shell.visible,false);assert.equal(panel.visible,false)
+ const pos=update(a,false,x=>x)
+ assert.equal(shell.visible,true);assert.equal(panel.visible,true)
+ assert.deepEqual(shell.position.toArray(),panel.position.toArray())
+ const original=alpinePanelPoint(.5,.7).add(panel.position)
+ assert.ok(pos(.5,.7).distanceTo(original)<1e-9)
+ assert.equal(shell.material.uniforms.panelMap.value,panel.material.map)
+ update(a,false,x=>x);assert.deepEqual(calls,[0])
+ a.type=1;update(a,false,x=>x);assert.deepEqual(calls,[0,1])
+ assert.equal(shell.material.uniforms.panelMap.value,panel.material.map)
+ update(a,true,x=>x);assert.equal(shell.visible,false);assert.equal(panel.visible,false)
+ update.dispose();assert.equal(scene.children.length,0)
+})

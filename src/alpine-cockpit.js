@@ -1,11 +1,9 @@
 import * as THREE from 'three'
 import { vec } from './sim.js'
+import {alpinePanelPoint,makeLowerCabinShell} from './alpine-cabin-shell.js'
 
 export function alpineCockpit(scene,source) {
- const point=(u,v)=>{
-  const x=(u-.5)*1.84,y=(.483-v)*1.075,d=.64-.24*x*x+(v>.53?.06:0)
-  return vec(x*d,y*d,-d)
- }
+ const point=alpinePanelPoint
  const geo=new THREE.PlaneGeometry(1,1,40,22)
  const {position,uv}=geo.attributes
  for(let i=0;i<position.count;i++){
@@ -19,12 +17,16 @@ export function alpineCockpit(scene,source) {
  panel.frustumCulled=false
  panel.renderOrder=10000
  panel.material.forceSinglePass=true
- scene.add(panel)
+ const shell=makeLowerCabinShell()
+ shell.visible=panel.visible=false
+ scene.add(shell,panel)
  const maps=[]
- return (actor,external,project)=>{
-  panel.visible=!external
+ const update=(actor,external,project)=>{
+  panel.visible=shell.visible=!external
   panel.position.copy(vec(0,1.37,-5.84).applyQuaternion(actor.q).add(actor.p))
   panel.quaternion.copy(actor.q)
+  shell.position.copy(panel.position)
+  shell.quaternion.copy(panel.quaternion)
   if(!external){
    if(!maps[actor.type]){
     const {data,w,h}=source.panelTexture(actor.type)
@@ -37,8 +39,17 @@ export function alpineCockpit(scene,source) {
     map.needsUpdate=true
     maps[actor.type]=map
    }
-   panel.material.map=maps[actor.type]
+   if(panel.material.map!==maps[actor.type]){panel.material.map=maps[actor.type];panel.material.needsUpdate=true}
+   shell.material.uniforms.panelMap.value=maps[actor.type]
   }
   return (u,v)=>project(point(u,v).applyQuaternion(actor.q).add(panel.position))
  }
+ update.dispose=()=>{
+  scene.remove(shell,panel)
+  shell.geometry.dispose();shell.material.dispose()
+  panel.geometry.dispose();panel.material.dispose()
+  for(const map of maps)map?.dispose()
+  maps.length=0
+ }
+ return update
 }

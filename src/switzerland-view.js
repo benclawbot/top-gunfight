@@ -340,6 +340,6 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
     },
     get terrainReady() { return terrainModels > 0 },
     get terrainFailed() { return terrainFailed },
-    dispose() { streaming.setActive(false); atmosphere.dispose(); photos.dispose(); terrain.dispose(); buildings?.dispose(); vegetation?.dispose(); draco.dispose(); if (!sharedRenderer) renderer.dispose(); status.remove(); if (previewHost || borrowsSourceCanvas) deactivate(); else canvas.remove() },
+    dispose() { streaming.setActive(false); updatePanel.dispose(); atmosphere.dispose(); photos.dispose(); terrain.dispose(); buildings?.dispose(); vegetation?.dispose(); draco.dispose(); if (!sharedRenderer) renderer.dispose(); status.remove(); if (previewHost || borrowsSourceCanvas) deactivate(); else canvas.remove() },
   }
 }
