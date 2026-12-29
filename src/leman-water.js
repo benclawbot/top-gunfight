@@ -58,6 +58,7 @@ vec2 lakeSlope(vec2 p){
 uniform vec4 lemanBounds;
 uniform float lemanTime;
 vec3 lemanWaterColor(vec3 base,vec3 ws,vec3 eye){
+  vec2 dx=dFdx(ws.xz),dy=dFdy(ws.xz);
   vec2 uv=(ws.xz-lemanBounds.xy)/lemanBounds.zw;
   if(any(lessThanEqual(uv,vec2(0.)))||any(greaterThanEqual(uv,vec2(1.))))return base;
   float edge=texture(lemanMask,uv).r;
@@ -74,6 +75,15 @@ vec3 lemanWaterColor(vec3 base,vec3 ws,vec3 eye){
   s+=lakeSlope(q/vec2(4.1,13.)-vec2(.71*t,.04*t))*.14;
   s+=lakeSlope(wind*q/vec2(1.25,2.85)-vec2(1.27*t,.31*t))*.145;
   s+=lakeSlope(q/vec2(.32,.83)-vec2(2.3*t,-.24*t))*.11;
+  // Lake surface: directional, low-amplitude long waves beneath the
+  // existing mipmapped micro ripples. The registered shore stays untouched.
+  float phaseA=dot(p,vec2(.39,.10))-.91*t;
+  float phaseB=dot(p,vec2(.79,-.31))-1.41*t;
+  vec2 px=wind*dx,py=wind*dy;
+  float filterA=1.-smoothstep(.55,2.8,abs(dot(px,vec2(.39,.10)))+abs(dot(py,vec2(.39,.10))));
+  float filterB=1.-smoothstep(.55,2.8,abs(dot(px,vec2(.79,-.31)))+abs(dot(py,vec2(.79,-.31))));
+  s+=vec2(.12,.03)*sin(phaseA)*filterA;
+  s+=vec2(.076,-.03)*sin(phaseB)*filterB;
   s=(s*vec2(1.,.64)*(1.+.56*gust.x))*wind;
   vec3 N=normalize(up+vec3(s.x,0.,s.y));
   vec3 R=reflect(-V,N);

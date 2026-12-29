@@ -15,13 +15,19 @@ export const SKY_COMMON = `
 const vec3 visualSun=vec3(.754,.592,-.283);
 vec3 visualHorizon(vec3 n){
  float f=max(0.,dot(n,visualSun));
- return mix(vec3(.684,.812,.927),vec3(.99,.934,.836),.80*pow(f,4.));
+ // A Rayleigh-like blue horizon plus a warm, directional aerosol lobe.
+ // Shared by reflections and the cloud renderer; neutral opposite the sun.
+ float aerosol=pow(f,4.)*.57+pow(f,18.)*.20;
+ return mix(vec3(.652,.787,.910),vec3(.99,.928,.815),aerosol);
 }
 vec3 visualSkyBase(vec3 n, sampler2D skyMap, float altitude){
  float y=clamp(n.y,0.,1.),a=smoothstep(1600.,10900.,altitude);
  vec3 zenith=mix(vec3(.128,.398,.703),vec3(.060,.228,.495),a);
  vec3 h=visualHorizon(n);
- vec3 c=mix(h,zenith,1.-exp(-2.48*y));
+ float molecular=1.-exp(-3.05*y);
+ float sunward=pow(max(0.,dot(n,visualSun)),6.);
+ vec3 c=mix(h,zenith,molecular);
+ c=mix(c,vec3(.89,.794,.65),.10*sunward*exp(-6.*y));
  float u=.5+atan(n.x,-n.z)*.15915494;
  vec2 st=vec2(.015+u*.97,.026+(1.-y)*.176);
  float g=textureLod(skyMap,st,0.).r;
@@ -172,7 +178,8 @@ void main(){
  c+=vec3(.127,.141,.157)*dense;
  c+=vec3(.545,.516,.455)*lit*(.91+.37*forwardScatter+.09*backScatter);
  c+=vec3(.10,.075,.04)*forwardScatter*(1.-dense);
- vec3 horizon=mix(vec3(.684,.812,.927),vec3(.99,.934,.836),.80*pow(max(0.,mu),4.));
+ float m=max(0.,mu);
+ vec3 horizon=mix(vec3(.652,.787,.910),vec3(.99,.928,.815),pow(m,4.)*.57+pow(m,18.)*.20);
  c=mix(c,horizon,1.-exp(-.000030*z));
  // Roll off highlights softly; preserve texture in the sunlit tops.
  c=c/(1.+max(vec3(0.),c-.88)*.55);

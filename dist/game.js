@@ -3843,13 +3843,19 @@ vec3 weatherGroundShade(vec3 ws){
 const vec3 visualSun=vec3(.754,.592,-.283);
 vec3 visualHorizon(vec3 n){
  float f=max(0.,dot(n,visualSun));
- return mix(vec3(.684,.812,.927),vec3(.99,.934,.836),.80*pow(f,4.));
+ // A Rayleigh-like blue horizon plus a warm, directional aerosol lobe.
+ // Shared by reflections and the cloud renderer; neutral opposite the sun.
+ float aerosol=pow(f,4.)*.57+pow(f,18.)*.20;
+ return mix(vec3(.652,.787,.910),vec3(.99,.928,.815),aerosol);
 }
 vec3 visualSkyBase(vec3 n, sampler2D skyMap, float altitude){
  float y=clamp(n.y,0.,1.),a=smoothstep(1600.,10900.,altitude);
  vec3 zenith=mix(vec3(.128,.398,.703),vec3(.060,.228,.495),a);
  vec3 h=visualHorizon(n);
- vec3 c=mix(h,zenith,1.-exp(-2.48*y));
+ float molecular=1.-exp(-3.05*y);
+ float sunward=pow(max(0.,dot(n,visualSun)),6.);
+ vec3 c=mix(h,zenith,molecular);
+ c=mix(c,vec3(.89,.794,.65),.10*sunward*exp(-6.*y));
  float u=.5+atan(n.x,-n.z)*.15915494;
  vec2 st=vec2(.015+u*.97,.026+(1.-y)*.176);
  float g=textureLod(skyMap,st,0.).r;
@@ -3930,7 +3936,8 @@ void main(){
  c+=vec3(.127,.141,.157)*dense;
  c+=vec3(.545,.516,.455)*lit*(.91+.37*forwardScatter+.09*backScatter);
  c+=vec3(.10,.075,.04)*forwardScatter*(1.-dense);
- vec3 horizon=mix(vec3(.684,.812,.927),vec3(.99,.934,.836),.80*pow(max(0.,mu),4.));
+ float m=max(0.,mu);
+ vec3 horizon=mix(vec3(.652,.787,.910),vec3(.99,.928,.815),pow(m,4.)*.57+pow(m,18.)*.20);
  c=mix(c,horizon,1.-exp(-.000030*z));
  // Roll off highlights softly; preserve texture in the sunlit tops.
  c=c/(1.+max(vec3(0.),c-.88)*.55);
@@ -4093,13 +4100,27 @@ vec3 mist(vec3 surface,vec3 n,float d){
  vec3 air=1.-exp(-x*vec3(.82,1.,1.16));
  return mix(surface,horizon(n),air);
 }
-vec3 ocean(vec3 p,vec3 n,vec3 col,float d,float shadow){
+// Band-limited directional swell. Display only: the water mesh and depth
+// remain unchanged. Fade subpixel waves by their phase footprint, not distance.
+vec2 swellSlope(vec2 p,vec2 direction,float length,float steep,float t,float warp,vec2 dx,vec2 dy,out float crest){
+ float phase=6.2831853*dot(p,direction)/length-sqrt(61.638/length)*t+warp;
+ float footprint=6.2831853*(abs(dot(dx,direction))+abs(dot(dy,direction)))/length;
+ float visible=1.-smoothstep(.55,2.8,footprint);
+ crest=visible*cos(phase);
+ return -steep*visible*sin(phase)*direction;
+}
+vec3 ocean(vec3 p,vec3 n,vec3 col,float d,float shadow,vec2 dx,vec2 dy){
  vec2 q=p.xz;
  vec2 drift=clock*vec2(.72,.41);
  vec2 a=texture(noiseMap,(q+drift)*.0091).gb-.5;
  vec2 b=texture(noiseMap,(q.yx-drift)*vec2(.0013,.0021)).bg-.5;
  vec2 g=texture(noiseMap,q*vec2(.00018,.00041)+a*.012+drift*.0006).gb-.5;
- vec2 slope=.24*a+.265*b+.175*g;
+ float c0,c1,c2;
+ vec2 swellGrad=swellSlope(q,vec2(.88,.475),34.,.145,clock,4.8*g.x+1.5*b.x,dx,dy,c0);
+ swellGrad+=swellSlope(q,vec2(.62,.785),15.5,.115,clock,5.2*g.y-2.1*b.y,dx,dy,c1);
+ swellGrad+=swellSlope(q,vec2(.96,-.28),6.8,.065,clock,4.5*b.x+1.4*a.y,dx,dy,c2);
+ vec2 slope=.19*a+.21*b+.12*g+swellGrad;
+ float crest=.60*c0+.29*c1+.11*c2;
  vec3 norm=normalize(vec3(slope.x,1.,slope.y));
  vec3 refl=reflect(n,norm);
  float wave=slope.x-.53*slope.y;
@@ -4109,13 +4130,13 @@ vec3 ocean(vec3 p,vec3 n,vec3 col,float d,float shadow){
  vec3 body=mix(col,sea,deep);
  body+=vec3(.008,.066,.122)*(.5+swell)*deep;
  body*=1.+wave*.93+(swell-.42)*(.14+.24*shore);
- float fres=.039+.8*pow(sat(1.+n.y),4.);
+ float fres=.021+.91*pow(1.-clamp(dot(norm,-n),0.,1.),5.);
  vec3 sky=skyColor(refl);
  vec3 c=mix(body,sky,fres);
  // Wide reflection lobe, individual wave glints and surf around the reef.
  float l=max(0.,dot(refl,sun));
- float spec=.145*pow(l,19.)+.47*pow(l,167.)+1.23*pow(l,1420.);
- float foam=smoothstep(.175,.29,wave)*(.21+.50*shore);
+ float spec=.06*pow(l,24.)+.28*pow(l,135.)+.85*pow(l,1050.);
+ float foam=smoothstep(.68,.96,crest+.85*(swell-.5))*(.045+.29*shore);
  float surf=smoothstep(.775,.95,col.g)*smoothstep(.15,.55,col.r);
  foam+=surf*(.46+.47*sat(sin(68.*col.r+11.*swell-clock*1.6)+wave*4.));
  c=mix(c,vec3(.92,.997,.986),sat(foam));
@@ -4144,13 +4165,28 @@ void main(){
   vec3 turf=texture(grass,st*357.,-.42).rgb;
   vec3 stone=texture(rock,st*216.,-.42).rgb;
   float canopy=texture(noiseMap,st*35.).r;
+  vec3 dx=dFdx(pos),dy=dFdy(pos);
+  vec3 slopeCross=cross(dx,dy);
+  vec3 slopeN=slopeCross/max(length(slopeCross),.00001);
   if(pos.y<3.8&&c.b>c.r*1.36&&c.g>c.r*1.18){
-    c=ocean(pos,view,c,d,shadow);
+    c=ocean(pos,view,c,d,shadow,dx.xz,dy.xz);
   }else{
-    float forest=smoothstep(-.018,.083,c.g-c.r);
+    // The underlying baked albedo already contains terrain illumination.
+    // Add a slope-driven material mask, not another bulk directional shadow.
+    float slope=1.-abs(slopeN.y);
+    float exposed=smoothstep(.16,.48,slope)*smoothstep(36.,165.,pos.y);
+    float forest=smoothstep(-.018,.083,c.g-c.r)*(1.-.90*exposed);
     vec2 mountainUV=st*71.+pos.y*vec2(.00067,.0029);
     vec3 outcrop=texture(rock,mountainUV,-.68).rgb;
     vec3 detail=mix(stone,turf,forest);
+    // Downhill mineral bands use height as a third coordinate; the mask
+    // restricts them to rocky faces rather than painting green valley floors.
+    vec3 weights=pow(abs(slopeN),vec3(4.));
+    weights/=max(.001,weights.x+weights.y+weights.z);
+    vec3 rockX=texture(rock,vec2(pos.z*.0071,pos.y*.0071),-.25).rgb;
+    vec3 rockZ=texture(rock,vec2(pos.x*.0071,pos.y*.0071)+.37,-.25).rgb;
+    vec3 stratum=rockX*weights.x+stone*weights.y+rockZ*weights.z;
+    detail=mix(detail,stratum,exposed*.78);
     vec3 grain=texture(grass,st*52.+.28,-.43).rgb;
     float hills=smoothstep(13.,83.,pos.y);
     c*=1.+(detail-vec3(.46,.45,.39))*1.13*sat(1.16-d/4800.);
@@ -4158,6 +4194,10 @@ void main(){
     vec3 crags=texture(rock,mountainUV*.29+vec2(.4,.1),-.6).rgb;
     float relief=clamp(.015+1.02*outcrop.g+1.09*crags.g,.54,1.44);
     c*=mix(1.,relief,hills*(1.-forest*.64));
+    float mineral=dot(stratum,vec3(.22,.67,.11));
+    c*=mix(1.,clamp(.69+.75*mineral,.68,1.23),exposed*.62);
+    float mineralLuma=dot(c,vec3(.22,.67,.11));
+    c=mix(c,mineralLuma*vec3(1.05,1.0,.93),exposed*.30);
     c*=mix(1.,clamp(.26+grain.g*1.58+.14*outcrop.g,.42,1.3),forest*hills);
     c=mix(c,c*vec3(.895,.956,1.08),hills*(1.-forest));
     c*=mix(vec3(1.037,1.,.923),vec3(.88,1.018,.79),forest*hills);
@@ -4830,6 +4870,7 @@ vec2 lakeSlope(vec2 p){
 uniform vec4 lemanBounds;
 uniform float lemanTime;
 vec3 lemanWaterColor(vec3 base,vec3 ws,vec3 eye){
+  vec2 dx=dFdx(ws.xz),dy=dFdy(ws.xz);
   vec2 uv=(ws.xz-lemanBounds.xy)/lemanBounds.zw;
   if(any(lessThanEqual(uv,vec2(0.)))||any(greaterThanEqual(uv,vec2(1.))))return base;
   float edge=texture(lemanMask,uv).r;
@@ -4846,6 +4887,15 @@ vec3 lemanWaterColor(vec3 base,vec3 ws,vec3 eye){
   s+=lakeSlope(q/vec2(4.1,13.)-vec2(.71*t,.04*t))*.14;
   s+=lakeSlope(wind*q/vec2(1.25,2.85)-vec2(1.27*t,.31*t))*.145;
   s+=lakeSlope(q/vec2(.32,.83)-vec2(2.3*t,-.24*t))*.11;
+  // Lake surface: directional, low-amplitude long waves beneath the
+  // existing mipmapped micro ripples. The registered shore stays untouched.
+  float phaseA=dot(p,vec2(.39,.10))-.91*t;
+  float phaseB=dot(p,vec2(.79,-.31))-1.41*t;
+  vec2 px=wind*dx,py=wind*dy;
+  float filterA=1.-smoothstep(.55,2.8,abs(dot(px,vec2(.39,.10)))+abs(dot(py,vec2(.39,.10))));
+  float filterB=1.-smoothstep(.55,2.8,abs(dot(px,vec2(.79,-.31)))+abs(dot(py,vec2(.79,-.31))));
+  s+=vec2(.12,.03)*sin(phaseA)*filterA;
+  s+=vec2(.076,-.03)*sin(phaseB)*filterB;
   s=(s*vec2(1.,.64)*(1.+.56*gust.x))*wind;
   vec3 N=normalize(up+vec3(s.x,0.,s.y));
   vec3 R=reflect(-V,N);
