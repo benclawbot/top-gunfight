@@ -189,3 +189,18 @@ test('desktop both decorative backlogs make progress without exceeding one decod
  assert.equal(order.filter(x=>x==='vegetation').length,10)
  assert(order.slice(0,4).includes('building')&&order.slice(0,4).includes('vegetation'))
 })
+
+test('each granted scenery decode starts before the next RAF can revoke it',async()=>{
+ const {ctl,b,ve}=setup()
+ const started=[]
+ for(const tiles of [b,ve])tiles.parseQueue.add(mkTile(tiles,0),()=>started.push(tiles))
+ for(let frame=1;frame<=2;frame++){
+  ctl.beginFrame(frame*16)
+  // Drain only microtasks. Deferred RAF callbacks can run after the next game loop.
+  for(let i=0;i<12;i++)await Promise.resolve()
+  assert.equal(started.length,frame)
+ }
+ assert.ok(started.includes(b))
+ assert.ok(started.includes(ve))
+ await tick()
+})

@@ -68,7 +68,11 @@ export class FrameLaunchQueue extends PriorityQueue{
     this.launchLimit=limit
     this.available=limit
     this.started=0
-    if(this.enabled&&limit>0&&this.items.length&&this.currJobs<this.maxJobs)this.scheduleJobRun()
+    // The game schedules its next RAF before the renderer queues any work.
+    // Dispatch in this frame, before the next beginFrame can revoke the
+    // alternating building/vegetation slot or the slow-frame allowance.
+    if(this.enabled&&limit>0&&this.items.length&&this.currJobs<this.maxJobs)
+      queueMicrotask(()=>this.tryRunJobs())
   }
   setEnabled(enabled){
     this.enabled=enabled

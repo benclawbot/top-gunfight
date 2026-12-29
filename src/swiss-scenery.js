@@ -5,7 +5,7 @@ import {getFoliagePattern,isBarkMaterial,FOLIAGE_VARYING,FOLIAGE_GLSL} from './f
 
 // Blend distant 3D detail into the orthophoto before the finite scenery
 // frustum clips it. Near scenery keeps the full original visual density.
-export const sceneryRanges=Object.freeze({building:[3200,4500],vegetation:[1900,2750]})
+export const sceneryRanges=Object.freeze({building:[5700,7800],vegetation:[1900,2750]})
 export function sceneryFade(distance,forest){
  const [start,end]=forest?sceneryRanges.vegetation:sceneryRanges.building
  return 1-THREE.MathUtils.smoothstep(distance,start,end)

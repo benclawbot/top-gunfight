@@ -11,5 +11,5 @@ test('coarse continuous civilian scenery is an independently loadable local asse
 });
 test('standalone flight prototype routes back to the original game',()=>{
  const main=readFileSync('dist/index.html','utf8'),html=readFileSync('public/scenic/flight.html','utf8');
- assert.ok(!main.includes('href="scenic/flight.html'));assert.ok(html.includes('url=../?v=41'));assert.ok(main.includes('game.js?v=41'));
+ assert.ok(!main.includes('href="scenic/flight.html'));assert.ok(html.includes('url=../?v=42'));assert.ok(main.includes('game.js?v=42'));
 });

@@ -36,6 +36,22 @@ export function alpineCockpit(scene,source,loader=typeof document!=='undefined'?
   }).catch(()=>{asset.status='failed'})
   return asset
  })
+ const interior=[]
+ let pending=0
+ if(loader){
+  for(const [name,flag] of [['pilot','hasPilot'],['console','hasConsole']]){
+   pending++
+   Promise.resolve().then(()=>loader.loadAsync('cockpits/'+name+'.png')).then(map=>{
+    if(disposed){map.dispose();return}
+    map.colorSpace=THREE.SRGBColorSpace
+    map.anisotropy=8
+    map.needsUpdate=true
+    interior.push(map)
+    shell.material.uniforms[name+'Map'].value=map
+    shell.material.uniforms[flag].value=1
+   }).catch(()=>{}).finally(()=>pending--)
+  }
+ }
  const update=(actor,external,project,viewport=null)=>{
   panel.visible=shell.visible=!external
   const lower=external||!viewport?0:portraitCabinLowering(viewport.aspect,viewport.fov)
@@ -64,13 +80,14 @@ export function alpineCockpit(scene,source,loader=typeof document!=='undefined'?
   }
   return (u,v)=>project(point(u,v).applyQuaternion(actor.q).add(panel.position))
  }
- update.preparationReady=()=>wide.every(asset=>asset.status!=='loading')
+ update.preparationReady=()=>pending===0&&wide.every(asset=>asset.status!=='loading')
  update.dispose=()=>{
   disposed=true;scene.remove(shell,panel)
   originalShellGeo.dispose();shell.material.dispose()
   geo.dispose();panel.material.dispose()
   for(const asset of wide){asset.map?.dispose();asset.panelGeo.dispose();asset.shellGeo.dispose()}
   for(const map of maps)map?.dispose()
+  for(const map of interior)map.dispose()
   maps.length=0
  }
  return update

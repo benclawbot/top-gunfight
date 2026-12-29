@@ -3,7 +3,7 @@
 import * as THREE from 'three'
 
 export function alpinePanelPoint(u,v){
-  const x=(u-.5)*1.84,y=(.483-v)*1.075,d=.64-.24*x*x+(v>.53?.06:0)
+  const x=(u-.5)*1.84,y=(.483-v)*1.075,d=.70
   return new THREE.Vector3(x*d,y*d,-d)
 }
 // Responsive photographic cabin framing only. The camera, flight dynamics,
@@ -21,12 +21,9 @@ export function lowerCabinPoint(u,t,profile=null){
   const oldU=profile?(u-profile.offsetX)/profile.scaleX:u
   const seamV=profile?(1-profile.offsetY)/profile.scaleY-.003:.997
   const p=alpinePanelPoint(oldU,seamV)
-  const s=t*t*(3-2*t)
-  // The cockpit floor runs rearward under the pilot, rather than stretching
-  // the photographic dashboard. Width increases into the lower side consoles.
-  return new THREE.Vector3(THREE.MathUtils.lerp(p.x,(u-.5)*1.74,s),
-    THREE.MathUtils.lerp(p.y,-.62,t),
-    THREE.MathUtils.lerp(p.z,.90,t))
+  // Keep the sill parallel to the aircraft and entirely below the eye.
+  // A constant panel depth keeps the wide corners from folding back inward.
+  return new THREE.Vector3(p.x,p.y-.085*Math.sin(t*Math.PI),p.z+1.68*t)
 }
 export function makeLowerCabinGeometry(profile=null){
   const positions=[],uvs=[],side=[],indices=[]
@@ -48,9 +45,9 @@ export function makeLowerCabinGeometry(profile=null){
     const edge=sign<0?0:1
     addGrid(8,16,(u,t)=>{
       const p=lowerCabinPoint(edge,t,profile)
-      const ramp=THREE.MathUtils.smoothstep(t,0,.16)
-      p.x+=sign*u*(.20+.10*ramp)
-      p.y+=u*(.035+.385*ramp)
+      p.x-=sign*u*.028
+      const lip=profile?.url.includes('modern')?-.29:-.13
+      p.y=THREE.MathUtils.lerp(p.y,THREE.MathUtils.lerp(lip,-.17,THREE.MathUtils.smoothstep(t,0,.20)),u)
       return p
     },sign)
   }
@@ -71,6 +68,9 @@ void main(){
 }`
 export const CABIN_SHELL_FRAGMENT=`
 uniform sampler2D panelMap;
+uniform sampler2D pilotMap;
+uniform sampler2D consoleMap;
+uniform float hasPilot,hasConsole;
 varying vec2 shellUV;
 varying float shellSide;
 float cabinHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -96,6 +96,12 @@ void main(){
  floorCol*=.83+.28*broad+.12*grain-.20*max(seam,crossSeam);
  vec3 wall=mix(vec3(.016,.020,.026),vec3(.042,.049,.056),smoothstep(.25,1.,u));
  wall*=.90+.15*broad+.08*grain;
+ // The knees start just under the trim. Continue behind the seat in shadow.
+ vec2 lap=vec2(u,1.-min(1.,t*1.48));
+ vec3 cloth=texture2D(pilotMap,lap).rgb;
+ floorCol=mix(floorCol,cloth,hasPilot*(1.-smoothstep(.58,.68,t)));
+ vec2 rail=vec2(shellSide<0.?1.-t:t,u);
+ wall=mix(wall,texture2D(consoleMap,rail).rgb,hasConsole);
  vec3 shell=mix(floorCol,wall,side);
  // Exact source color at the seam, quick blend to a recess below it.
  vec3 color=mix(atlas,shell,smoothstep(.002,.023,t));
@@ -105,7 +111,7 @@ void main(){
 export function makeLowerCabinShell(){
   const geometry=makeLowerCabinGeometry()
   const material=new THREE.ShaderMaterial({
-    uniforms:{panelMap:{value:null}},
+    uniforms:{panelMap:{value:null},pilotMap:{value:null},consoleMap:{value:null},hasPilot:{value:0},hasConsole:{value:0}},
     vertexShader:CABIN_SHELL_VERTEX,fragmentShader:CABIN_SHELL_FRAGMENT,
     side:THREE.DoubleSide,transparent:true,blending:THREE.NoBlending,
     depthTest:false,depthWrite:false,toneMapped:false,fog:false,

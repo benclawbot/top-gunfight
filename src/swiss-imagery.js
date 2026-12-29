@@ -7,7 +7,7 @@ import {swissTilePoint} from './switzerland.js'
 // Sparse updates upload only the changed layers. Each slot is tagged with its
 // absolute XYZ address, so stale network responses cannot texture another town.
 export function groundPhotos(terrain,url,mobile,scanned,baked=null){
- const side=mobile?5:8, close=mobile?0:6, count=side*side*2+close*close
+ const side=mobile?5:8, close=mobile?0:6, count=side*side*3+close*close
  const bytes=256*256*4
  const pixels=new Uint8Array(count*bytes)
  const tiles=new THREE.DataArrayTexture(pixels,256,256,count)
@@ -74,7 +74,7 @@ export function groundPhotos(terrain,url,mobile,scanned,baked=null){
   for(const [k,expiry] of failed)if(expiry<now*1000)failed.delete(k)
   if(agl<630)low=true
   if(agl>890)low=false
-  uniforms.innerScale.value=low?.5:1
+  uniforms.innerScale.value=agl>1850?4:low?.5:1
   const [u,v]=swissTilePoint(position)
   uniforms.originXYZ.value.copy(position)
   uniforms.tileOrigin.value.set(u,v)
@@ -88,18 +88,20 @@ export function groundPhotos(terrain,url,mobile,scanned,baked=null){
   }
   const dir=new THREE.Vector2(-forward.x,-forward.z).normalize()
   wanted=new Map();queued=[]
-  for(let layer=0;layer<(close&&agl<540?3:2);layer++){
-   if(layer===1&&agl>1850)continue
+  // A forward regional layer fills the gap between the nearby orthophoto
+  // and the coarse imagery attached to distant elevation meshes.
+  for(let layer=0;layer<4;layer++){
+   if(layer===2&&(!close||agl>=540))continue
    const span=layer===2?close:side
-   const z=layer===2?18:layer===1?(low?17:16):15,scale=2**(16-z)
-   const lead=mobile?1.1:2.25
+   const z=layer===3?13:layer===2?18:layer===1?(agl>1850?14:low?17:16):15,scale=2**(16-z)
+   const lead=mobile?1.1:layer===3?2.8:2.25
    const cx=Math.floor(u/scale+dir.x*lead),cy=Math.floor(v/scale+dir.y*lead)
    const r=Math.floor(span/2)
    for(let i=-r;i<span-r;i++)for(let j=-r;j<span-r;j++){
     const x=cx+i,y=cy+j,key=z+'/'+x+'/'+y
     const n=2**z
     if((x+1)/n<185.9/360||x/n>190.5/360||(y+1)/n<.348||y/n>.358)continue
-    const slot=mod(x,span)+span*mod(y,span)+layer*side*side
+    const slot=mod(x,span)+span*mod(y,span)+(layer===3?2*side*side+close*close:layer*side*side)
     wanted.set(slot,key)
     if((table[4*slot]===x&&table[4*slot+1]===y)||pending.has(key)||failed.has(key))continue
     const priority=Math.hypot(i,j)+(layer===2?.3:layer===1&&agl<950?0:.9)
@@ -134,9 +136,9 @@ export function groundPhotos(terrain,url,mobile,scanned,baked=null){
        vec2 start=tileOrigin/scale;
        vec2 t=fract(start)+offset/scale;
        vec2 tile=floor(start)+floor(t);
-       float span=layer>1.5?6.:${side}.;
+       float span=layer==2.?6.:${side}.;
        vec2 slot=mod(tile,span);
-       float index=dot(slot,vec2(1.,span))+layer*${side*side}.;
+       float index=dot(slot,vec2(1.,span))+(layer==3.?${2*side*side+close*close}.:layer*${side*side}.);
        vec4 tag=texelFetch(addresses,ivec2(int(index),0),0);
        vec2 dx=dFdx(t),dy=dFdy(t);
        if(amount<.001||tag.w<.5||any(notEqual(tag.xy,tile)))return base;
@@ -145,10 +147,12 @@ export function groundPhotos(terrain,url,mobile,scanned,baked=null){
       }
       `+shader.fragmentShader.replace('#include <alphamap_fragment>',`
        vec3 rel=photoPosition-originXYZ;
-       float meters=length(rel);
+       float meters=length(rel.xz);
        vec2 uvPhoto=vec2(dot(rel,tileU),dot(rel,tileV));
-       vec3 rgbPhoto=ortho(diffuseColor.rgb,uvPhoto,2.,0.,1.-smoothstep(2850.,5400.,meters));
-       diffuseColor.rgb=ortho(rgbPhoto,uvPhoto,innerScale,1.,1.-smoothstep(1420.,2370.,meters/innerScale));
+       vec3 regional=ortho(diffuseColor.rgb,uvPhoto,8.,3.,1.-smoothstep(13500.,21600.,meters));
+       vec3 middle=ortho(regional,uvPhoto,4.,1.,step(3.,innerScale)*(1.-smoothstep(6900.,10500.,meters)));
+       vec3 rgbPhoto=ortho(middle,uvPhoto,2.,0.,1.-smoothstep(3650.,5400.,meters));
+       diffuseColor.rgb=ortho(rgbPhoto,uvPhoto,innerScale,1.,(1.-step(3.,innerScale))*(1.-smoothstep(1420.,2370.,meters/innerScale)));
        ${baked?BAKED_SWISS_COLOR:''}
        ${scanned?'diffuseColor.rgb=scannedGround(diffuseColor.rgb,photoPosition);':''}
        ${mobile?'':'diffuseColor.rgb=ortho(diffuseColor.rgb,uvPhoto,.25,2.,1.-smoothstep(270.,510.,meters));'}

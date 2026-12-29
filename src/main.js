@@ -358,7 +358,7 @@ function draw(forcePreparationPaint=false){
  if(s.preparing){
   // Render the actual selected scene/model behind the existing hangar,
   // amortizing shader/texture upload instead of exposing the first draw.
-  if(view.terrainReady&&(forcePreparationPaint||now()-lastPreparationPaint>=90)){
+  if(view.terrainReady&&(forcePreparationPaint||lastPreparationPaint===-Infinity)){
    const submitted=view.renderer?.info?.render?.frame
    flightModels.render(s,g,v,innerWidth,innerHeight)
    if(view.renderer?.info?.render?.frame===submitted)view.renderer.render(v.scene,v.camera)

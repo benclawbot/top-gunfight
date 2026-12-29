@@ -304,14 +304,19 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
     camera.quaternion.copy(rotation)
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld(true)
-    terrain.errorTarget = (device === 'mobile' ? 3.8 : 2.4) / clamp(quality,.75,1.2)
-    terrain.setCamera(camera); terrain.setResolutionFromRenderer(camera, renderer); terrain.update()
+    // Supersampling increases fragment resolution, not terrain cache capacity.
+    // Select a stable mesh budget independent of the drawing buffer and DPR.
+    const meshHeight=Math.min(height,mobile?410:540)
+    terrain.errorTarget=mobile?3.8:2.7
+    terrain.setCamera(camera)
+    terrain.setResolution(camera,meshHeight*camera.aspect,meshHeight)
+    terrain.update()
     const agl=actor.p.y-ground(actor.p.x,actor.p.z)
     nearSurface=agl<800
     photos.update(actor.p,forward(rotation),agl)
     sceneryCamera.copy(camera)
     sceneryCamera.fov=Math.min(130,1.25*camera.fov)
-    sceneryCamera.far=4600
+    sceneryCamera.far=7900
     sceneryCamera.updateProjectionMatrix()
     setTilesCamera(buildings)
     sceneryCamera.far=2850

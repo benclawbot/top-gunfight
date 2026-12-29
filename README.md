@@ -73,6 +73,14 @@ The menu and simulator share `src/setup.js`. The catalog in `src/missions.js` an
 
 The hosted Site includes the supplied models. The GitHub checkout keeps the manifest and excludes the large model chunks. To reproduce all aircraft visuals, run `node scripts/pack-models.mjs /path/to/original-glbs` with the ten supplied files before building. Without the pack, the island uses built-in models, Swiss aircraft visuals are incomplete and the optional model integrity test skips.
 
+## V42 · Swiss scenery and cockpit
+
+[Geneva chase view](docs/real42.jpg) · [Look down](docs/down42.jpg) · [Left console](docs/left42.jpg) · [Right console](docs/right42.jpg)
+
+The Swiss renderer admits queued building and vegetation work before the next animation frame can cancel its turn. Building detail fades from 5.7 to 7.8 km. A regional aerial layer and an intermediate layer at altitude extend ground detail beyond the foreground. Network speed and cache capacity still affect scenery during turns.
+
+The Swiss analogue and modern panels share new photographic-style pilot and console textures on an extended cockpit mesh. Look down to see the knees, stick, throttle and harness. These details are visual. The cockpit previews show isolated WebGL renders with a solid sky and no flight readouts. The Geneva screenshot is from a streamed test flight with scenery counters enabled.
+
 ## V41 · Swiss flight
 
 The hangar stays visible while the selected view loads. A compact progress strip replaces the setup controls. Flight starts automatically when the terrain, nearby imagery, buildings, vegetation and first GPU frame are ready. Cancel or retry if streaming stalls.

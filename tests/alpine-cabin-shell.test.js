@@ -105,3 +105,18 @@ test('responsive mount moves panel and shell together, preserving the camera and
  update(actor,true,x=>x,cam);assert.equal(panel.visible,false);assert.equal(shell.visible,false)
  update.dispose()
 })
+
+test('side consoles stay below the horizon and cover the downward side view',()=>{
+ const shell=makeLowerCabinShell()
+ shell.updateMatrixWorld()
+ for(const sign of [-1,1]){
+  for(const yaw of [60,75,90,105,120]){
+   const d=new THREE.Vector3(Math.sin(sign*yaw*deg),0,-Math.cos(yaw*deg))
+   const ray=new THREE.Raycaster(new THREE.Vector3(),d)
+   assert.equal(ray.intersectObject(shell).length,0)
+   d.y=-.52;d.normalize()
+   assert.ok(ray.intersectObject(shell).length>0)
+  }
+ }
+ shell.geometry.dispose();shell.material.dispose()
+})

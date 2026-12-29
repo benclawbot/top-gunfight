@@ -48,6 +48,8 @@ test('photo selection follows altitude, limits concurrent requests and aborts on
    assert.ok(calls.length>0&&calls.length<=6)
    assert.ok(calls.some(c=>c.url.includes('/'+zoom+'/')))
    assert.equal(calls.some(c=>c.url.includes('/18/')),alt===150)
+   assert.ok(calls.some(c=>c.url.includes('/13/')))
+   if(alt===2700)assert.ok(calls.some(c=>c.url.includes('/14/')))
    photos.dispose()
    assert.ok(calls.every(c=>c.signal.aborted))
   }

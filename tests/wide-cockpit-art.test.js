@@ -39,6 +39,11 @@ test('artwork readiness waits for both textures and uses the wide panel',async()
  assert.equal(update.preparationReady(),false)
  const texture=new THREE.Texture()
  pending[1].resolve(texture);await turn()
+ assert.equal(update.preparationReady(),false)
+ pending[2].resolve(new THREE.Texture());pending[3].resolve(new THREE.Texture());await turn()
+ const cabin=scene.getObjectByName('alpine-opaque-lower-cabin')
+ assert.equal(cabin.material.uniforms.hasPilot.value,1)
+ assert.equal(cabin.material.uniforms.hasConsole.value,1)
  assert.equal(update.preparationReady(),true)
  update(actor,false,x=>x,{aspect:1.6,fov:60})
  const panel=scene.children.find(m=>m.material.map===texture)
@@ -58,5 +63,5 @@ test('late textures are disposed when the visual scene is shut down',async()=>{
  await turn();update.dispose()
  let released=0
  for(const resolve of pending){const t=new THREE.Texture();t.addEventListener('dispose',()=>released++);resolve(t)}
- await turn();assert.equal(released,2)
+ await turn();assert.equal(released,4)
 })
