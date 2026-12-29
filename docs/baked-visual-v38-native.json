@@ -1,0 +1,45 @@
+{
+  "before": {
+    "stage": "baseline",
+    "requests": 0,
+    "stats": {
+      "active": null,
+      "buildings": 0,
+      "trees": 0
+    },
+    "gl": 0
+  },
+  "after": {
+    "stage": "ready",
+    "requests": 4,
+    "stats": {
+      "active": "foothills",
+      "buildings": 146,
+      "trees": 7206
+    },
+    "gl": 0,
+    "draws": 63,
+    "triangles": 222608
+  },
+  "native": {
+    "stage": "native",
+    "stats": {
+      "active": "foothills",
+      "buildings": 0,
+      "trees": 0
+    },
+    "strength": 1,
+    "gl": 0
+  },
+  "disabled": {
+    "stage": "disabled",
+    "stats": {
+      "active": null,
+      "buildings": 0,
+      "trees": 0
+    },
+    "strength": 0,
+    "gl": 0
+  },
+  "errors": []
+}

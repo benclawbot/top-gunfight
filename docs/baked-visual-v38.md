@@ -1,0 +1,10 @@
+# V38: Existing Swiss Free Flight presentation
+
+- Hangar links and original aircraft, cockpit, game simulation, controls and mission code remain intact; the separate V37 prototype URL redirects to the original hangar.
+- On the existing Swiss free-flight mode only, the renderer preloads the nearest previously baked local decorative area and projects the local aerial photo onto its existing terrain shader with a soft edge. Decorative buildings and canopy groups are created separately from the original terrain group, aligned to its visible surface, and only used as a fallback for the corresponding absent native 3D visual layer.
+- The eight 1 km² LiDAR-derived visual approximations remain local, with textured roof/wall/window detail and canopy instances in spatial batches. No raw scan, survey-accurate geometry, flight data, collision proxies or weapon/mission functionality are added by this change. The nationwide public swisstopo visual terrain remains the original renderer's responsibility.
+- © swisstopo swissSURFACE3D and SWISSIMAGE. Existing CC0 Poly Haven and ambientCG textures retained.
+- The native fixture uses the actual local visual data and the original terrain photo material hook, in a separate decorative rendering scene. Native provider scenery outside those eight areas, authentic in-game views at distant sites, and physical hardware FPS are not verified by this fixture.
+
+## Verification
+The native WebGL fixture using the actual baked patch and material overlay rendered 146 building approximations and 7,206 canopy samples, 63 draws and 222,608 triangles. Zero errors. The disabled-mode negative control made zero bake requests; the native-detail-present control hid the decorative fallback while retaining photo blending. Disabling the mode set photo strength to zero. Original game menu booted with original aircraft selector and no prototype link, without browser errors. No full geographically referenced game flight was measured here; the photo and decorative module fixture is not a gameplay screenshot.

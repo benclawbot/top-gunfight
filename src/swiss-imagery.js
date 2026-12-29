@@ -1,3 +1,4 @@
+import {BAKED_SWISS_GLSL,BAKED_SWISS_COLOR} from './baked-swiss-visual.js'
 import * as THREE from 'three'
 import {SCANNED_GLSL} from './scanned-scenery.js'
 import {swissTilePoint} from './switzerland.js'
@@ -5,7 +6,7 @@ import {swissTilePoint} from './switzerland.js'
 // Use a rolling window of actual orthophotos independent of the DEM's LOD.
 // Sparse updates upload only the changed layers. Each slot is tagged with its
 // absolute XYZ address, so stale network responses cannot texture another town.
-export function groundPhotos(terrain,url,mobile,scanned){
+export function groundPhotos(terrain,url,mobile,scanned,baked=null){
  const side=mobile?5:8, count=side*side*2
  const bytes=256*256*4
  const pixels=new Uint8Array(count*bytes)
@@ -118,10 +119,10 @@ export function groundPhotos(terrain,url,mobile,scanned){
    const previous=material.onBeforeCompile
    material.onBeforeCompile=function(shader,renderer){
     previous.call(this,shader,renderer)
-    Object.assign(shader.uniforms,uniforms,scanned?.uniforms??{})
+    Object.assign(shader.uniforms,uniforms,scanned?.uniforms??{},baked?.uniforms??{})
     shader.vertexShader='varying vec3 photoPosition;\n'+shader.vertexShader.replace(
      '#include <project_vertex>', '#include <project_vertex>\n photoPosition=(modelMatrix*vec4(transformed,1.)).xyz;')
-    shader.fragmentShader=(scanned?SCANNED_GLSL:'')+`
+    shader.fragmentShader=(scanned?SCANNED_GLSL:'')+(baked?BAKED_SWISS_GLSL:'')+`
       uniform highp sampler2DArray swissImages;
       uniform sampler2D addresses;
       uniform vec3 originXYZ,tileU,tileV;
@@ -146,6 +147,7 @@ export function groundPhotos(terrain,url,mobile,scanned){
        vec2 uvPhoto=vec2(dot(rel,tileU),dot(rel,tileV));
        vec3 rgbPhoto=ortho(diffuseColor.rgb,uvPhoto,2.,0.,1.-smoothstep(2850.,5400.,meters));
        diffuseColor.rgb=ortho(rgbPhoto,uvPhoto,innerScale,1.,1.-smoothstep(1420.,2370.,meters/innerScale));
+       ${baked?BAKED_SWISS_COLOR:''}
        ${scanned?'diffuseColor.rgb=scannedGround(diffuseColor.rgb,photoPosition);':''}
        #include <alphamap_fragment>`)
    }

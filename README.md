@@ -262,3 +262,9 @@ The hangar now links to a standalone, noncombat [Swiss scenery viewer](https://t
 ### V37 — Continuous Swiss civilian scenic flight
 
 Open **Swiss flight** from the hangar, or launch [continuous Swiss scenery](https://top-gunfight.benclawbot.chatgpt.site/scenic/flight.html?v=37). You can actually control the sightseeing aircraft, choose camera, adjust speed and visit all eight previously baked LiDAR regions. Fly beyond their borders without changing pages: a coarse national elevation and aerial-imagery base remains visible while camera-local SWISSIMAGE details stream. The eight existing local 1 km² high-detail scenic patches appear near their rural visual locations. Original combat runtime remains byte-identical. This is a separate civilian entry point, not a weapon or navigation simulation; national terrain is coarse and the detailed LiDAR baking is not nationwide.
+
+### V38 — Original Swiss Free Flight, integrated visual bake
+
+The separate V37 sightseeing prototype is retired from the hangar; its previous flight URL redirects to the original game. Choose **Swiss Free Flight** using the existing mode selector. Existing aircraft models, cockpit, controls, game simulation, missions and terrain collision continue unchanged.
+
+The eight existing coarsened LiDAR scenery sets are now used as a visual-only, camera-local overlay within that existing free-flight renderer: textured local decorative buildings and canopy samples where native detail is absent, and a softly blended aerial texture on the original rendered terrain. Other modes never load or display the local bake. This is not a full-country LiDAR bake; no new precise survey mesh, gameplay geometry or navigation system has been added.

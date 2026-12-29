@@ -9,9 +9,7 @@ test('coarse continuous civilian scenery is an independently loadable local asse
  const a=JSON.parse(readFileSync(dir+'flight-anchors.json','utf8'));const c=JSON.parse(readFileSync(dir+'regions.json','utf8'));
  assert.equal(Object.keys(a).length,c.regions.length);for(const r of c.regions)assert.ok(a[r.id].every(Number.isFinite));
 });
-test('scenic free flight entry is separate from the main game',()=>{
- const main=readFileSync('dist/index.html','utf8'),html=readFileSync('public/scenic/flight.html','utf8'),src=readFileSync('src/scenic-flight.js','utf8');
- assert.ok(main.includes('href="scenic/flight.html?v=37"'));assert.ok(html.includes('flight.js?v=37'));assert.ok(html.includes('Sightseeing only'));
- assert.ok(!html.includes('game.js'));assert.ok(src.includes("from './scenic-country.js'"));
- for(const name of ['main.js','sim.js','missions.js','flight-models.js','switzerland.js','switzerland-view.js','hud.js'])assert.ok(!src.includes("from './"+name+"'"));
+test('standalone flight prototype routes back to the original game',()=>{
+ const main=readFileSync('dist/index.html','utf8'),html=readFileSync('public/scenic/flight.html','utf8');
+ assert.ok(!main.includes('href="scenic/flight.html'));assert.ok(html.includes('url=../?v=38'));assert.ok(main.includes('game.js?v=38'));
 });

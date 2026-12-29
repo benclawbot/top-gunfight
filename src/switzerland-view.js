@@ -1,3 +1,4 @@
+import {createBakedSwissVisual} from './baked-swiss-visual.js'
 import {createScannedScenery,useScannedScenery} from './scanned-scenery.js'
 import {sceneryDetailProfile} from './scenery-detail-profile.js'
 import {installStructuralScenery} from './structural-scenery.js'
@@ -18,7 +19,7 @@ import {
   ReorientationPlugin, UnloadTilesPlugin, XYZTilesOverlay,
 } from '3d-tiles-renderer/three/plugins'
 import { SWISS_AIRFIELDS, SWISS_ORIGIN, swissLocal } from './switzerland.js'
-import { forward, qrot, rad, vec, clamp, sat } from './sim.js'
+import { forward, qrot, rad, vec, clamp, sat, SWISS_FREE } from './sim.js'
 
 const TERRAIN_URL = 'https://3d.geo.admin.ch/ch.swisstopo.terrain.3d/v1/'
 const BUILDINGS_URL = 'https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/tileset.json'
@@ -112,6 +113,7 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
   const status = document.createElement('div')
   const sceneryDebug=new URLSearchParams(location.search).get('sceneryDebug')==='1'
   let nextSceneryStatus=0
+  let bakedVisual=null
   const activate = () => {
     streaming.setActive(true)
     status.hidden = false
@@ -123,6 +125,7 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
   const deactivate = () => {
     streaming.setActive(false)
     photos.pause()
+    bakedVisual?.deactivate()
     status.hidden = true
     if (previewHost && canvas.parentElement !== previewHost) previewHost.append(canvas)
     else if (borrowsSourceCanvas && canvas.parentElement !== originalParent) originalParent?.append(canvas)
@@ -181,7 +184,8 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
   streaming.bindImagery(imagery,imageOverlay)
   scene.add(terrain.group)
   const scanned=useScannedScenery(globalThis.location?.search)?createScannedScenery():null
-  const photos=groundPhotos(terrain,SWISSIMAGE_URL,device==='mobile',scanned)
+  bakedVisual=createBakedSwissVisual({scene,terrain,toLocal:swissLocal,mobile:device==='mobile'})
+  const photos=groundPhotos(terrain,SWISSIMAGE_URL,device==='mobile',scanned,bakedVisual)
   terrain.addEventListener('load-model', e => { atmosphere.shadeModel(e.scene); terrainModels++; terrainFailed = false; groundCache.clear() })
   terrain.addEventListener('dispose-model', () => groundCache.clear())
   terrain.addEventListener('load-error', () => { terrainFailed = true })
@@ -307,6 +311,8 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
     sceneryCamera.far=2850
     sceneryCamera.updateProjectionMatrix()
     setTilesCamera(vegetation)
+    // Noncombat Swiss-free presentation only, independent of all flight state.
+    bakedVisual.update(camera,prefs.mode===SWISS_FREE,{buildings:buildings?.visibleTiles?.size||0,vegetation:vegetation?.visibleTiles?.size||0})
     if(sceneryDebug&&performance.now()>=nextSceneryStatus){nextSceneryStatus=performance.now()+850;updateStatus()}
     if (state.time === 0 && state.runway) {
       // Wait for the mesh at this runway, not an unrelated tile left from the previous flight.
@@ -336,8 +342,9 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
   const updateStatus = () => {
     const note = terrainFailed ? ' · terrain connection unavailable' : terrainModels ? '' : ' · streaming terrain'
     // Optional renderer-only diagnostics: counts, not coordinates or flight data.
+    const baked=bakedVisual?.status()
     const details=sceneryDebug?` · 3D tiles: B ${buildings?.visibleTiles?.size||0} / V ${vegetation?.visibleTiles?.size||0} · errors ${sceneryLayerFailures(buildings)+sceneryLayerFailures(vegetation)}`:''
-    status.replaceChildren(document.createTextNode('© swisstopo · '), waterCredit, document.createTextNode(note+details))
+    status.replaceChildren(document.createTextNode('© swisstopo · '), waterCredit, document.createTextNode(note+details+(sceneryDebug&&baked?.active?' · baked B '+baked.buildings+' / V '+baked.trees:'')))
   }
   updateStatus()
   ;(document.getElementById('terrainAttribution')||parent).append(status)
@@ -352,7 +359,7 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
     notePreparationDraw(){lastFrameRendered=true},
     retryVisuals(){
       terrain.resetFailedTiles?.();buildings?.resetFailedTiles?.();vegetation?.resetFailedTiles?.()
-      imageOverlay.resetFailedOverlays?.();photos.retry();terrainFailed=false;lastCoverageTime=-Infinity;lastFrameRendered=false
+      imageOverlay.resetFailedOverlays?.();photos.retry();bakedVisual?.retry();terrainFailed=false;lastCoverageTime=-Infinity;lastFrameRendered=false
     },
     preparationStatus(time=performance.now()){
       // Sample only the first visible view, only during covered preparation.
@@ -381,12 +388,12 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
       const photosSettled=aerial.settled&&queues&&cockpitSettled
       const signature=[terrain.visibleTiles.size,buildings?.visibleTiles.size||0,
         vegetation?.visibleTiles.size||0,aerial.resident,aerial.unavailable].join(':')
-      return {covered:coverage.covered,terrainSettled,detailsSettled,photosSettled:photosSettled&&(scanned?.ready()??true),frameRendered:lastFrameRendered,signature,
+      return {covered:coverage.covered,terrainSettled,detailsSettled,photosSettled:photosSettled&&(scanned?.ready()??true)&&(bakedVisual?.ready()??true),frameRendered:lastFrameRendered,signature,
         terrainTiles:terrain.visibleTiles.size,detailTiles:(buildings?.visibleTiles.size||0)+(vegetation?.visibleTiles.size||0),
         cockpitSettled,detailFailures,terrainBusy:visualBusy(terrain),detailBusy:visualBusy(buildings)+visualBusy(vegetation),aerial,coverage:{...coverage},failed:terrainFailed}
     },
     get terrainReady() { return terrainModels > 0 },
     get terrainFailed() { return terrainFailed },
-    dispose() { streaming.setActive(false); updatePanel.dispose(); atmosphere.dispose(); photos.dispose(); scanned?.dispose(); terrain.dispose(); buildings?.dispose(); vegetation?.dispose(); draco.dispose(); if (!sharedRenderer) renderer.dispose(); status.remove(); if (previewHost || borrowsSourceCanvas) deactivate(); else canvas.remove() },
+    dispose() { streaming.setActive(false); updatePanel.dispose(); atmosphere.dispose(); photos.dispose(); bakedVisual?.dispose(); scanned?.dispose(); terrain.dispose(); buildings?.dispose(); vegetation?.dispose(); draco.dispose(); if (!sharedRenderer) renderer.dispose(); status.remove(); if (previewHost || borrowsSourceCanvas) deactivate(); else canvas.remove() },
   }
 }
