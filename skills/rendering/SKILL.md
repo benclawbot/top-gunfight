@@ -18,3 +18,14 @@ Use the six techniques from [the flight-game visual tutorial](https://youtube.co
 - Render paired frames from the same camera, time, weather and quality. Inspect near and distant materials, horizon, shore boundaries and frames in motion. Native shader tests are not gameplay captures or hardware FPS benchmarks; label them accordingly.
 - Report frame-time p50/p95/p99, render scale, draw calls and triangles when actually measured on target hardware. Retain a simpler profile and roll back regressions. No new passes, larger textures or extra GPU cost without a measured benefit.
 - Keep documentation and source reproducible; save license attribution and avoid paid assets unless requested.
+
+## Full creator guide, and real-time adaptation
+
+The [complete guide](https://www.itsflxkzy.com/free/jet-prompts/?s=yt-jet) discloses that its demonstration is offline, using 10–20 samples per output frame. Do not treat that as live-game performance.
+
+- Test a deterministic million-droplet erosion pass on warped ridges, with sediment capacity, erosion/deposition and protected corridors. Apply the resulting high-frequency relief to material bakes first if collision geometry must be preserved. For new geometry, validate contact surfaces before shipment.
+- Use three scales of scanned rock; grass on gentler terrain, patchy snow at high elevations, darkened shoreline minerals. Use the scanned normal/roughness where resolved; preserve original asset silhouettes.
+- A 60-component directional spectrum can be baked into compact, looping slope/crest textures; record the dispersion approximation and loop error. Texture shading isn't physical surface displacement. Consider a reflected-scene render only when its cost and geometry justify it.
+- Test low-angle illumination around 10° as a separately benchmarked artistic look: keep all environment, illumination, shadow and cloud projections coordinated. Height fog can use a closed-form extinction integral or reduced-resolution, shadow-conditioned ray marching.
+- Brownian/Perlin-Worley density and precomputed cloud light attenuation can be baked and sampled with bounded volumes. Motion-vector blur and grading are final effects; never blur the actual dashboard/HUD to imitate a recording.
+- Measure each effect independently on the target device and reduce sample/texture cost before compromising visible quality. No blanket claim that a cinematic offline render runs at 60 FPS.

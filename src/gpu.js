@@ -41,7 +41,9 @@ in vec2 st;
 in vec4 color;
 uniform highp sampler2DShadow cityDepth,jetDepth;
 uniform mat4 lightProj;
-uniform sampler2D skin,grass,rock,noiseMap,mirrorView,skyShade,skyTex;
+uniform sampler2D skin,grass,rock,noiseMap,mirrorView,skyShade,skyTex,cliff,cliffNormal;
+uniform float cliffReady,spectrumReady;
+uniform highp sampler3D oceanSpectral;
 uniform float height,clock;
 uniform vec2 lighting;
 uniform int mode;
@@ -72,13 +74,17 @@ ${SKY_COMMON}
 vec3 skyColor(vec3 n){return visualSkyBase(n,skyTex,height);}
 vec3 horizon(vec3 n){return visualHorizon(n);}
 vec3 mist(vec3 surface,vec3 n,float d){
- // Bluish skylight scatters at shorter distances than the warm solar haze.
- // Exponential atmosphere, denser near the ground with a gentle horizon transition.
- float altitude=max(0.,height);
- float lowAir=.32*exp(-altitude/1650.);
- float x=max(0.,d-160.)*.000044*(.84+lowAir);
- vec3 air=1.-exp(-x*vec3(.82,1.,1.16));
- return mix(surface,horizon(n),air);
+ // Analytically integrate an exponential aerosol layer along the visible
+ // ray instead of marching dozens of samples through empty air.
+ float altitude=max(0.,height),endHeight=max(0.,altitude+n.y*d);
+ float span=abs(endHeight-altitude)/1650.;
+ float density=exp(-min(altitude,endHeight)/1650.)*(span<.001?1.:(1.-exp(-span))/span);
+ float range=max(0.,d-160.);
+ vec3 optical=range*(vec3(.000016,.000023,.000034)+vec3(.000033)*density);
+ vec3 air=1.-exp(-optical);
+ float mu=max(0.,dot(n,sun));
+ vec3 haze=mix(horizon(n),vec3(.99,.86,.69),.12*pow(mu,11.)*density);
+ return mix(surface,haze,air);
 }
 // Band-limited directional swell. Display only: the water mesh and depth
 // remain unchanged. Fade subpixel waves by their phase footprint, not distance.
@@ -101,6 +107,18 @@ vec3 ocean(vec3 p,vec3 n,vec3 col,float d,float shadow,vec2 dx,vec2 dy){
  swellGrad+=swellSlope(q,vec2(.96,-.28),6.8,.065,clock,4.5*b.x+1.4*a.y,dx,dy,c2);
  vec2 slope=.19*a+.21*b+.12*g+swellGrad;
  float crest=.60*c0+.29*c1+.11*c2;
+ if(spectrumReady>.5){
+   // The baked spectrum already combines sixty dispersive directional modes.
+   // Spatial gradient selects a mip level, temporal coordinate interpolates
+   // adjacent frames with periodic wrap. Micro chop uses the old noise map.
+   float footprint=max(length(dx),length(dy));
+   float lod=clamp(log2(max(1.,footprint*48./72.)),0.,4.);
+   vec3 waveData=textureLod(oceanSpectral,vec3(q/72.,clock/20.+.5/32.),lod).rgb;
+   vec2 spectral=(waveData.rg*2.-1.)*.68;
+   float resolved=1.-smoothstep(1.,4.,lod);
+   slope=.17*a+.18*b+.12*g+swellGrad*.52+spectral*1.22*resolved;
+   crest=mix(crest,(waveData.b*2.-1.)*resolved,.65);
+ }
  vec3 norm=normalize(vec3(slope.x,1.,slope.y));
  vec3 refl=reflect(n,norm);
  float wave=slope.x-.53*slope.y;
@@ -166,6 +184,22 @@ void main(){
     vec3 rockX=texture(rock,vec2(pos.z*.0071,pos.y*.0071),-.25).rgb;
     vec3 rockZ=texture(rock,vec2(pos.x*.0071,pos.y*.0071)+.37,-.25).rgb;
     vec3 stratum=rockX*weights.x+stone*weights.y+rockZ*weights.z;
+    float cliffDetail=cliffReady*smoothstep(.06,.38,slope)*smoothstep(90.,350.,pos.y)*(1.-smoothstep(12000.,21000.,d));
+    if(cliffDetail>.005){
+     // Real photogrammetric rock-face scan, projected onto the two most
+     // relevant side planes plus the top. RG stores normal XY, B stores AO.
+     vec2 cx=vec2(pos.z,pos.y)*.0096,cz=vec2(pos.x,pos.y)*.0096+.37,cy=pos.xz*.0096+.63;
+     vec3 albedo=texture(cliff,cx).rgb*weights.x+texture(cliff,cy).rgb*weights.y+texture(cliff,cz).rgb*weights.z;
+     vec3 nx=texture(cliffNormal,cx).rgb,ny=texture(cliffNormal,cy).rgb,nz=texture(cliffNormal,cz).rgb;
+     vec2 tx=nx.rg*2.-1.,ty=ny.rg*2.-1.,tz=nz.rg*2.-1.;
+     vec3 perturb=vec3(ty.x*weights.y+tz.x*weights.z,tx.y*weights.x+tz.y*weights.z,tx.x*weights.x+ty.y*weights.y);
+     vec3 normal=normalize(slopeN*(slopeN.y<0.?-1.:1.)+perturb*.58);
+     float light=clamp((.48+.52*max(0.,dot(normal,sun)))/(.48+.52*max(0.,dot(slopeN*(slopeN.y<0.?-1.:1.),sun))),.62,1.4);
+     float occlusion=dot(vec3(nx.b,ny.b,nz.b),weights);
+     float luminance=dot(albedo,vec3(.22,.67,.11));
+     vec3 material=mix(albedo,vec3(luminance)*vec3(1.04,1.00,.93),.69);
+     stratum=mix(stratum,material*light*(.70+.30*occlusion),cliffDetail);
+    }
     detail=mix(detail,stratum,exposed*.78);
     vec3 grain=texture(grass,st*52.+.28,-.43).rgb;
     float hills=smoothstep(13.,83.,pos.y);
@@ -178,6 +212,15 @@ void main(){
     c*=mix(1.,clamp(.69+.75*mineral,.68,1.23),exposed*.62);
     float mineralLuma=dot(c,vec3(.22,.67,.11));
     c=mix(c,mineralLuma*vec3(1.05,1.0,.93),exposed*.30);
+    // Mineral color replaces the green cliff wash without removing the
+    // authored topographic shadow. High ridges hold irregular snow pockets.
+    float baseShade=clamp(dot(c,vec3(.22,.67,.11))/.37,.38,1.24);
+    vec3 cliffTone=vec3(.52,.485,.435)*baseShade*(.62+.93*mineral);
+    c=mix(c,cliffTone,cliffDetail*.52);
+    float snow=smoothstep(1720.,2470.,pos.y+180.*(outcrop.g-.45)-470.*slope);
+    float snowLight=.48+.48*clamp(dot(slopeN*(slopeN.y<0.?-1.:1.),sun),0.,1.);
+    vec3 snowColor=vec3(.89,.92,.94)*snowLight*(.8+.2*grain.g);
+    c=mix(c,snowColor,snow*.93);
     c*=mix(1.,clamp(.26+grain.g*1.58+.14*outcrop.g,.42,1.3),forest*hills);
     c=mix(c,c*vec3(.895,.956,1.08),hills*(1.-forest));
     c*=mix(vec3(1.037,1.,.923),vec3(.88,1.018,.79),forest*hills);
@@ -292,7 +335,7 @@ void main(){
  }
  result=vec4(c,a);
 }`
-export function pipeline(gl,mem,textures,world,land){
+export function pipeline(gl,mem,textures,world,land,cliffMaps=null,seaSpectrum=null){
  function compile(vs,fs){
  let pr=gl.createProgram()
  for(let [type,src] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){
@@ -308,7 +351,7 @@ export function pipeline(gl,mem,textures,world,land){
  const rot=new Float32Array(9)
  gl.useProgram(pr)
  const U={}
- for(let key of 'skin grass rock noiseMap mirrorView matrix lens mode lighting clock height sunlight skyShade skyTex toWorld eye cityDepth jetDepth lightProj'.split(' '))U[key]=gl.getUniformLocation(pr,key)
+ for(let key of 'skin grass rock noiseMap mirrorView matrix lens mode lighting clock height sunlight skyShade skyTex toWorld eye cityDepth jetDepth lightProj cliff cliffNormal cliffReady spectrumReady oceanSpectral'.split(' '))U[key]=gl.getUniformLocation(pr,key)
  const G=gl.TEXTURE_2D,bind=t=>gl.bindTexture(G,t)
  const aniso=gl.getExtension('EXT_texture_filter_anisotropic')
  const maxAniso=aniso?Math.min(8,gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)):1
@@ -332,7 +375,24 @@ export function pipeline(gl,mem,textures,world,land){
  gl.texParameteri(G,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
  for(let key of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(G,key,gl.CLAMP_TO_EDGE)
  gl.uniform1i(U.skyShade,5)
+ gl.uniform1f(U.cliffReady,cliffMaps?1:0)
+ for(let i=0;i<2;i++){
+  gl.activeTexture(gl.TEXTURE0+12+i)
+  const map=cliffMaps?.[i]
+  texture(map?.w||1,map?.h||1,map?.pixels||new Uint8Array([128,128,255,255]),true)
+  gl.uniform1i(i?U.cliffNormal:U.cliff,12+i)
+ }
  gl.activeTexture(gl.TEXTURE7);bind(tex[0]);gl.uniform1i(U.skyTex,7);gl.activeTexture(gl.TEXTURE0)
+ gl.activeTexture(gl.TEXTURE0+14)
+ const waveTarget=gl.TEXTURE_3D;gl.bindTexture(waveTarget,gl.createTexture())
+ gl.pixelStorei(gl.UNPACK_ALIGNMENT,1)
+ gl.texImage3D(waveTarget,0,gl.RGB8,seaSpectrum?48:1,seaSpectrum?48:1,seaSpectrum?32:1,0,gl.RGB,gl.UNSIGNED_BYTE,seaSpectrum||new Uint8Array([128,128,128]))
+ gl.pixelStorei(gl.UNPACK_ALIGNMENT,4)
+ for(const axis of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T,gl.TEXTURE_WRAP_R])gl.texParameteri(waveTarget,axis,gl.REPEAT)
+ gl.texParameteri(waveTarget,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(waveTarget,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
+ gl.generateMipmap(waveTarget)
+ gl.uniform1i(U.oceanSpectral,14);gl.uniform1f(U.spectrumReady,seaSpectrum?1:0)
+ gl.activeTexture(gl.TEXTURE0)
  let rear=texture(192,64,null,false,false),fb=gl.createFramebuffer()
  gl.bindFramebuffer(gl.FRAMEBUFFER,fb)
  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,G,rear,0)

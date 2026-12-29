@@ -11,9 +11,9 @@ The mission catalog includes **20 Swiss sorties** across 18 named airfields, wit
 All aircraft still have adjustable cockpit and chase views with separate zoom levels, plus the existing cannon, missile, flare, head-tracking and throttle controls.
 
 
-## V43 · Scenic rendering
+## V44 · Eroded landscape and spectral water
 
-Directional ocean and lake wave optics, slope-aware rock projection and shared atmospheric shading. Existing game geometry and gameplay unchanged. [Visual pass notes](docs/tutorial-visual-pass.md) · [Reusable rendering skill](skills/rendering/SKILL.md).
+One million offline erosion droplets for visual terrain relief, real CC0 cliff albedo/normal/AO, 60-mode directional ocean spectrum, lake optics and altitude-dependent atmospheric extinction. Existing game geometry and gameplay unchanged. [Visual pass notes](docs/tutorial-visual-pass.md) · [Reusable rendering skill](skills/rendering/SKILL.md).
 
 ## V34 · Desktop decorative buildings and CC0 architectural palette
 

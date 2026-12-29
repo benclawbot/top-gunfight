@@ -121,6 +121,22 @@ export async function makeView(parent){
  let data=x.getImageData(0,0,c.width,c.height)
  new Uint8Array(buf,r.texture(i,c.width,c.height),data.data.length).set(data.data)
  }))
+ // Local licensed cliff material is decoded before any flight frame. A failed
+ // optional asset never blocks the original material or software fallback.
+ let cliffMaps=null
+ try{
+  cliffMaps=await Promise.all(['cliff.webp','cliff-normal.webp'].map(async(name)=>{
+   let pic=new Image();pic.src=name;await pic.decode()
+   let c=document.createElement('canvas');c.width=pic.width;c.height=pic.height
+   let g=c.getContext('2d');g.drawImage(pic,0,0)
+   return {w:c.width,h:c.height,pixels:g.getImageData(0,0,c.width,c.height).data}
+  }))
+ }catch{cliffMaps=null}
+ let seaSpectrum=null
+ try{
+  const response=await fetch('ocean-spectral.bin')
+  if(response.ok){const bytes=new Uint8Array(await response.arrayBuffer());if(bytes.length===48*48*32*3)seaSpectrum=bytes}
+ }catch{}
  gen(r);r.prepare()
  let h=new Int16Array(await (await fetch('height.bin')).arrayBuffer()),ground=field(h)
  let land=environment(r,h,ground),jets=[aircraft(r,0),aircraft(r,1)]
@@ -222,7 +238,7 @@ export async function makeView(parent){
  try{
   let gl=canvas.getContext('webgl2',{alpha:false,antialias:true,preserveDrawingBuffer:false,powerPreference:'high-performance'})
   if(gl?.createShader){
-   let backend=pipeline(gl,buf,textures,worldMatrix,land)
+   let backend=pipeline(gl,buf,textures,worldMatrix,land,cliffMaps,seaSpectrum)
    gpu=true;r={...r,...backend}
    // Context loss can otherwise leave a frozen canvas while the jet keeps flying.
    // Keep the loaded scene and run the same pass on the software renderer.
