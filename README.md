@@ -45,6 +45,10 @@ The menu and simulator share `src/setup.js`. The catalog in `src/missions.js` an
 
 The hosted Site includes the supplied models. The GitHub checkout keeps the manifest and excludes the large model chunks. To reproduce all aircraft visuals, run `node scripts/pack-models.mjs /path/to/original-glbs` with the ten supplied files before building. Without the pack, the island uses built-in models, Swiss aircraft visuals are incomplete and the optional model integrity test skips.
 
+## V27 — No visible filler in normal portrait framing
+
+The portrait framing is refined again: the original photographic dashboard reaches just below the bottom edge (102% at the reported 925 × 2048 neutral view). No synthetic floor pixels appear in the bottom 3% in the default portrait proof for either original cockpit atlas. The shell remains available when the player deliberately changes the camera or chooses an extreme wide FOV, protecting lower gaps without stretching photographs. Landscape and exterior presentation remain unchanged. Ten offscreen views pass the lower-coverage checks; the default portrait comparison also checks pixel equality against the original photo rendered without the shell. This is a renderer test, not a live handset screenshot.
+
 ## V26 — Portrait cockpit reframing
 
 Tall portrait displays now position the original photographic cockpit and its lower cabin together, lower in the frame. At the reported 925 × 2048 aspect and ordinary cockpit FOV, the dashboard's lower edge moves from approximately 78% to 94% of the view height (a 0.215 m presentation-only mounting offset). The offset is smoothly reduced for wider layouts and is zero in landscape. Wider FOV and zoom changes are bounded; the original panel, world camera, scenery, exterior view and gameplay are unchanged.

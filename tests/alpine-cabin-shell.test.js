@@ -78,18 +78,18 @@ test('real cockpit adapter keeps both original texture choices, projection and e
 })
 
 
-test('portrait framing lowers the photographed cockpit edge toward 94% of the display',()=>{
+test('portrait framing lowers the photographed cockpit edge just below the display',()=>{
  const cam=camera(925/2048,90)
  const old=alpinePanelPoint(.5,1).clone().project(cam)
  const lower=portraitCabinLowering(cam.aspect,cam.fov)
- assert.ok(lower>.20&&lower<.23)
+ assert.ok(lower>.31&&lower<.34)
  const shifted=alpinePanelPoint(.5,1).add(new THREE.Vector3(0,-lower,0)).project(cam)
- assert.ok(Math.abs((1-shifted.y)*.5-.94)<.0001)
- assert.ok((old.y-shifted.y)*.5>.15)
+ assert.ok(Math.abs((1-shifted.y)*.5-1.02)<.0001)
+ assert.ok((old.y-shifted.y)*.5>.23)
  assert.equal(portraitCabinLowering(16/9,90),0)
  assert.equal(portraitCabinLowering(.95,90),0)
  // Bounds avoid unbounded movement on extreme zooms.
- assert.ok(portraitCabinLowering(.45,135)<=.42)
+ assert.ok(portraitCabinLowering(.45,135)<=.48)
 })
 test('responsive mount moves panel and shell together, preserving the camera and exterior framing',()=>{
  const scene=new THREE.Scene();const update=alpineCockpit(scene,{panelTexture:()=>({data:new Uint8Array(16),w:2,h:2})})

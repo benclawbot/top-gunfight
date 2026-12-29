@@ -15,7 +15,7 @@ const panel=new THREE.PlaneGeometry(1,1,40,22);
 for(let i=0;i<panel.attributes.position.count;i++){const p=alpinePanelPoint(panel.attributes.uv.getX(i),1-panel.attributes.uv.getY(i));panel.attributes.position.setXYZ(i,p.x,p.y,p.z)}
 const pack=g=>({pos:Array.from(g.attributes.position.array),uv:Array.from(g.attributes.uv.array),side:g.attributes.cabinSide?Array.from(g.attributes.cabinSide.array):null,index:Array.from(g.index.array)});
 const cases=[['portrait',412,915,90],['portrait-wide',412,915,115],['landscape',915,412,90],['landscape-wide',915,412,115,-24,0,0,.11,.13],['look-down-left',412,915,115,-24,45,.11,.11,.13]];
-const views=cases.map(([name,w,h,fov,pitch=0,yaw=0,x=0,y=0,z=0])=>{const aspect=w/h,d=Math.PI/180,span=THREE.MathUtils.clamp(aspect,1.02,2.25),real=2*Math.atan(Math.tan(fov*d/2)/span)/d;const c=new THREE.PerspectiveCamera(real,aspect,.08,250000);c.position.set(x,y,z);c.rotation.set(pitch*d,yaw*d,0,'YXZ');c.updateMatrixWorld();const lower=portraitCabinLowering(aspect,real);const lowerView=c.matrixWorldInverse.clone().multiply(new THREE.Matrix4().makeTranslation(0,-lower,0));return{name,w,h,view:c.matrixWorldInverse.toArray(),lowerView:lowerView.toArray(),lower,proj:c.projectionMatrix.toArray()}});
+const views=cases.map(([name,w,h,fov,pitch=0,yaw=0,x=0,y=0,z=0])=>{const aspect=w/h,d=Math.PI/180,span=THREE.MathUtils.clamp(aspect,1.02,2.25),real=2*Math.atan(Math.tan(fov*d/2)/span)/d;const c=new THREE.PerspectiveCamera(real,aspect,.08,250000);c.position.set(x,y,z);c.rotation.set(pitch*d,yaw*d,0,'YXZ');c.updateMatrixWorld();const lower=portraitCabinLowering(aspect,real);const weight=1-THREE.MathUtils.smoothstep(aspect,.58,.95),seam=alpinePanelPoint(.5,1);const prevLower=THREE.MathUtils.clamp(-seam.z*.88*Math.tan(real*d/2)+seam.y,0,.42)*weight;const prevView=c.matrixWorldInverse.clone().multiply(new THREE.Matrix4().makeTranslation(0,-prevLower,0)),lowerView=c.matrixWorldInverse.clone().multiply(new THREE.Matrix4().makeTranslation(0,-lower,0));return{name,w,h,view:c.matrixWorldInverse.toArray(),prevView:prevView.toArray(),lowerView:lowerView.toArray(),lower,proj:c.projectionMatrix.toArray()}});
 console.log(JSON.stringify({shell:pack(shell),panel:pack(panel),vs:CABIN_SHELL_VERTEX,fs:CABIN_SHELL_FRAGMENT,views}));
 """],text=True))
 egl=ct.CDLL('libEGL.so.1');gl=ct.CDLL('libGLESv2.so.2')
@@ -87,13 +87,13 @@ for name in ['cat','hornet']:
  for view in spec['views']:
   w,h=view['w'],view['h'];G('Viewport',None,I,I,I,I)(0,0,w,h)
   frames=[]
-  for mode in [0,1,2,3]:
+  for mode in [0,1,2,3,4]:
    G('UseProgram',None,U)(bg);G('BindVertexArray',None,U)(pm[0]);G('DrawArrays',None,U,I,I)(5,0,4)
-   pose=dict(view,view=view['lowerView']) if mode==3 else view
-   if mode>=2:draw(shell,sm,pose)
+   pose=dict(view,view=view['lowerView']) if mode>=3 else dict(view,view=view['prevView']) if mode==2 else view
+   if mode in [2,3]:draw(shell,sm,pose)
    if mode:draw(panel,pm,pose)
    frames.append(capture(w,h))
-  baseline,openGap,before,after=frames;bottom=slice(int(h*.97),h)
+  baseline,openGap,before,after,photoOnly=frames;bottom=slice(int(h*.97),h)
   # Landscape's extreme sides can legitimately contain side-window scenery.
   columns=slice(w//4,3*w//4) if w>h else slice(None)
   exposed_before=np.all(before[bottom,columns]==baseline[bottom,columns],axis=2).sum()
@@ -102,12 +102,14 @@ for name in ['cat','hornet']:
   Image.fromarray(before).save(out/(name+"-"+view["name"]+"-before.png"))
   assert exposed_after==0,(name,view['name'],exposed_after)
   if view['name']=='portrait':assert np.all(openGap[bottom,columns]==baseline[bottom,columns],axis=2).sum()>0
+  if view['name']=='portrait':
+   assert np.array_equal(after[bottom,columns],photoOnly[bottom,columns]),(name,view['name'],'visible synthetic floor')
   if view['lower']==0:assert np.array_equal(before,after)
   assert G('GetError',U)()==0
-  summary[name+'-'+view['name']]={'tested_bottom_region':'central half' if w>h else 'full width','lower_m':round(view['lower'],3),'bottom_exposed_v25':int(exposed_before),'bottom_exposed_v26':int(exposed_after)}
+  summary[name+'-'+view['name']]={'tested_bottom_region':'central half' if w>h else 'full width','lower_m':round(view['lower'],3),'bottom_exposed_v26':int(exposed_before),'bottom_exposed_v27':int(exposed_after),'bottom_shell_pixels':int(np.count_nonzero(np.any(after[bottom,columns]!=photoOnly[bottom,columns],axis=2)))}
   if view['name']=='portrait':
    sheet=Image.new('RGB',(2*w,h+46),(19,27,34));d=ImageDraw.Draw(sheet)
-   d.text((12,7),'V25 | '+name+' panel',fill='white');d.text((w+12,7),'V26 | lower portrait framing',fill='white')
+   d.text((12,7),'V26 | '+name+' panel',fill='white');d.text((w+12,7),'V27 | photo reaches screen edge',fill='white')
    d.text((12,25),'Actual cockpit atlas + renderer test background (not gameplay)',fill='white')
    sheet.paste(Image.fromarray(before),(0,46));sheet.paste(Image.fromarray(after),(w,46))
    sheet.save(out/(name+'-comparison.png'))

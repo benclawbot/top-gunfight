@@ -8,14 +8,14 @@ export function alpinePanelPoint(u,v){
 }
 // Responsive photographic cabin framing only. The camera, flight dynamics,
  // field of view and exterior display remain unchanged. Position the lower
- // edge of the photo near 94% screen height at neutral portrait framing.
+ // edge of the photo just below the screen at neutral portrait framing.
 export function portraitCabinLowering(aspect,verticalFov){
   if(!Number.isFinite(aspect)||!Number.isFinite(verticalFov)||aspect>=.95)return 0
   const weight=1-THREE.MathUtils.smoothstep(aspect,.58,.95)
   const halfTan=Math.tan(THREE.MathUtils.degToRad(THREE.MathUtils.clamp(verticalFov,35,135))*.5)
   const seam=alpinePanelPoint(.5,1)
-  const desired=-seam.z*.88*halfTan+seam.y
-  return THREE.MathUtils.clamp(desired,0,.42)*weight
+  const desired=-seam.z*1.04*halfTan+seam.y
+  return THREE.MathUtils.clamp(desired,0,.48)*weight
 }
 export function lowerCabinPoint(u,t){
   const p=alpinePanelPoint(u,.997)
