@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
-import {alpinePanelPoint,lowerCabinPoint,makeLowerCabinShell} from '../src/alpine-cabin-shell.js'
+import {alpinePanelPoint,lowerCabinPoint,makeLowerCabinShell,portraitCabinLowering} from '../src/alpine-cabin-shell.js'
 import {alpineCockpit} from '../src/alpine-cockpit.js'
 const deg=Math.PI/180
 function panelMesh(){
@@ -75,4 +75,33 @@ test('real cockpit adapter keeps both original texture choices, projection and e
  assert.equal(shell.material.uniforms.panelMap.value,panel.material.map)
  update(a,true,x=>x);assert.equal(shell.visible,false);assert.equal(panel.visible,false)
  update.dispose();assert.equal(scene.children.length,0)
+})
+
+
+test('portrait framing lowers the photographed cockpit edge toward 94% of the display',()=>{
+ const cam=camera(925/2048,90)
+ const old=alpinePanelPoint(.5,1).clone().project(cam)
+ const lower=portraitCabinLowering(cam.aspect,cam.fov)
+ assert.ok(lower>.20&&lower<.23)
+ const shifted=alpinePanelPoint(.5,1).add(new THREE.Vector3(0,-lower,0)).project(cam)
+ assert.ok(Math.abs((1-shifted.y)*.5-.94)<.0001)
+ assert.ok((old.y-shifted.y)*.5>.15)
+ assert.equal(portraitCabinLowering(16/9,90),0)
+ assert.equal(portraitCabinLowering(.95,90),0)
+ // Bounds avoid unbounded movement on extreme zooms.
+ assert.ok(portraitCabinLowering(.45,135)<=.42)
+})
+test('responsive mount moves panel and shell together, preserving the camera and exterior framing',()=>{
+ const scene=new THREE.Scene();const update=alpineCockpit(scene,{panelTexture:()=>({data:new Uint8Array(16),w:2,h:2})})
+ const actor={type:0,p:new THREE.Vector3(2,4,8),q:new THREE.Quaternion()}
+ const cam=camera(925/2048,90),cameraPos=cam.position.clone()
+ const panel=scene.children.find(m=>m.name!=='alpine-opaque-lower-cabin'),shell=scene.getObjectByName('alpine-opaque-lower-cabin')
+ update(actor,false,x=>x);const old=panel.position.clone()
+ update(actor,false,x=>x,cam)
+ assert.ok(Math.abs(panel.position.y-(old.y-portraitCabinLowering(cam.aspect,cam.fov)))<1e-8)
+ assert.deepEqual(shell.position.toArray(),panel.position.toArray())
+ assert.deepEqual(cam.position.toArray(),cameraPos.toArray())
+ update(actor,false,x=>x,camera(16/9,90));assert.ok(panel.position.distanceTo(old)<1e-8)
+ update(actor,true,x=>x,cam);assert.equal(panel.visible,false);assert.equal(shell.visible,false)
+ update.dispose()
 })

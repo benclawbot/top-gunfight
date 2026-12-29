@@ -45,6 +45,12 @@ The menu and simulator share `src/setup.js`. The catalog in `src/missions.js` an
 
 The hosted Site includes the supplied models. The GitHub checkout keeps the manifest and excludes the large model chunks. To reproduce all aircraft visuals, run `node scripts/pack-models.mjs /path/to/original-glbs` with the ten supplied files before building. Without the pack, the island uses built-in models, Swiss aircraft visuals are incomplete and the optional model integrity test skips.
 
+## V26 — Portrait cockpit reframing
+
+Tall portrait displays now position the original photographic cockpit and its lower cabin together, lower in the frame. At the reported 925 × 2048 aspect and ordinary cockpit FOV, the dashboard's lower edge moves from approximately 78% to 94% of the view height (a 0.215 m presentation-only mounting offset). The offset is smoothly reduced for wider layouts and is zero in landscape. Wider FOV and zoom changes are bounded; the original panel, world camera, scenery, exterior view and gameplay are unchanged.
+
+The two original atlases were rendered at five offscreen camera framings each. The bottom strip remained opaque in portrait, and landscape output was byte-identical to V25 in these isolated renders. The proof is not a live handset or flight screenshot.
+
 ## V25 — Continuous lower cockpit
 
 Swiss cockpit framing on tall displays could expose the landscape below the lower edge of the photographic instrument atlas. The existing dashboard/canopy geometry and original atlas UVs are retained. An opaque, dark-painted lower cabin floor and short side returns join the panel edge, share its mount/rotation, and disappear with the cockpit in exterior view. This is a visual-only continuation of the cabin; it does not change any flight controls, aircraft geometry, or flight behavior.

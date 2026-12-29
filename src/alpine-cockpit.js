@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { vec } from './sim.js'
-import {alpinePanelPoint,makeLowerCabinShell} from './alpine-cabin-shell.js'
+import {alpinePanelPoint,makeLowerCabinShell,portraitCabinLowering} from './alpine-cabin-shell.js'
 
 export function alpineCockpit(scene,source) {
  const point=alpinePanelPoint
@@ -21,9 +21,10 @@ export function alpineCockpit(scene,source) {
  shell.visible=panel.visible=false
  scene.add(shell,panel)
  const maps=[]
- const update=(actor,external,project)=>{
+ const update=(actor,external,project,viewport=null)=>{
   panel.visible=shell.visible=!external
-  panel.position.copy(vec(0,1.37,-5.84).applyQuaternion(actor.q).add(actor.p))
+  const lower=external||!viewport?0:portraitCabinLowering(viewport.aspect,viewport.fov)
+  panel.position.copy(vec(0,1.37-lower,-5.84).applyQuaternion(actor.q).add(actor.p))
   panel.quaternion.copy(actor.q)
   shell.position.copy(panel.position)
   shell.quaternion.copy(panel.quaternion)
