@@ -22,6 +22,19 @@ export function swissLocal(lat, lon, height = 0) {
   const delta = ecef(lat, lon, height).map((n, i) => n - originEcef[i])
   return { x: dot(delta, west), y: dot(delta, up), z: dot(delta, north) }
 }
+// Map local west/up/north positions back to Swissimage XYZ tile space.
+// Account for the curvature and height of the ellipsoid even near the borders.
+export function swissTilePoint(p,zoom=16) {
+ const [x,y,z]=originEcef.map((v,i)=>v+west[i]*p.x+up[i]*p.y+north[i]*p.z)
+ const rho=Math.hypot(x,y)
+ let lat=Math.atan2(z,rho*(1-EARTH_E2))
+ for(let k=0;k<3;k++){
+  const s=Math.sin(lat)
+  lat=Math.atan2(z+EARTH_E2*EARTH_A*s/Math.sqrt(1-EARTH_E2*s*s),rho)
+ }
+ const half=2**(zoom-1)
+ return [half*(1+Math.atan2(y,x)/Math.PI),half*(1-Math.asinh(Math.tan(lat))/Math.PI)]
+}
 const field = (id, name, lat, lon, elevation, runway, heading, length) => ({
   id, name, lat, lon, elevation, runway, heading, length,
 })

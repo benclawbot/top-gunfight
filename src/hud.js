@@ -1,13 +1,14 @@
 import {makeFlightReadout} from './flight-readout.js'
 import {swissAltitude} from './switzerland.js'
 import {FREE,CONTINUOUS,SWISS_FREE,V,Q,vec,pi,clamp,sat,rad,forward,local} from './sim.js'
-const green='#83ffab',gold='#ffd45c',cyan='#75f7ff',warn='#ff4b3b'
+const green='#85ffbe',gold='#ffc365',cyan='#98efff',warn='#ff4b3b'
 export function instruments(canvas){
  const c=canvas.getContext('2d'),display=makeFlightReadout(canvas.ownerDocument)
+ const ledger=canvas.ownerDocument.getElementById('flightLedger')
  function line(x,y,u,v,col,width=1.5){c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.strokeStyle=col;c.lineWidth=width;c.stroke()}
  function dot(x,y,r,col,w=1.5){c.beginPath();c.arc(x,y,r,0,2*pi);if(!w){c.fillStyle=col;c.fill()}else{c.lineWidth=w;c.strokeStyle=col;c.stroke()}}
  function label(text,x,y,col='#fff',size=16,align='center',face='Fly'){c.font=size+'px '+face;c.fillStyle=col;c.textAlign=align;c.textBaseline='middle';c.fillText(text,x,y)}
- function slab(x,y,w,h){c.fillStyle='#021729b8';c.beginPath();c.roundRect(x,y,w,h,4);c.fill()}
+ function slab(x,y,w,h){c.fillStyle='#06131fcd';c.beginPath();c.roundRect(x,y,w,h,1);c.fill()}
  function fireGlow(x,y,size){let g=c.createRadialGradient(x,y,0,x,y,size);g.addColorStop(0,'#ffffe9');g.addColorStop(.24,'#ffb32ead');g.addColorStop(1,'#ff520000');c.fillStyle=g;c.fillRect(x-size,y-size,size*2,size*2)}
  return (s,g,pr,view,fps,replay,touch)=>{
  let w=innerWidth,h=innerHeight,D=Math.min(1.7,devicePixelRatio||1)
@@ -33,8 +34,6 @@ export function instruments(canvas){
  }}
  for(let e of s.effects)if(e.kind==='flare'){
  let p=pt(e.p);if(lim(p))fireGlow(p.x,p.y,clamp(3800/p.d,2,14)*sat(e.life*1.7))}
- // This artwork is registered to the built-in cockpit atlas, not a generic windshield.
- // An imported cockpit already includes its own glass and painted instruments.
  if(view.usesPanelAtlas&&!external){
  if(!a.type){
  let o=panel(.5,.419),left=panel(.428,.419),top=panel(.5,.282),az=panel(.5,.574)
@@ -68,7 +67,7 @@ export function instruments(canvas){
  c.save();c.shadowColor='#00151eee';c.shadowBlur=3
  let behind=target.d<0,dist=s.dist>999?(s.dist/1000).toFixed(1)+' KM':Math.round(s.dist)+' M'
  if(!b.dead&&a.los&&pr.mark&&!replay){
- let col=a.lock?(a.ready>=1?green:gold):'#fff'
+ let col=a.lock?(a.ready>=1?green:gold):(s.cfg.mode===SWISS_FREE||s.cfg.mode===FREE)?cyan:'#fff'
  if(lim(target)&&target.y>26&&target.y<h-24&&target.x>17&&target.x<w-17){
  let x=target.x,y=target.y,d=clamp(8.5*w/s.dist,sm?9:10,43)
  if(a.lock){c.save();c.translate(x,y);c.rotate(pi/4);c.lineWidth=1.5;c.strokeStyle=col;c.strokeRect(-d*.74,-d*.74,1.48*d,1.48*d);c.restore()
@@ -85,12 +84,12 @@ export function instruments(canvas){
  if(lim(sight)&&!a.dead){
  c.save();c.translate(X,Y)
  let radius=clamp(Math.min(w,h)*.019,8,21)
- c.shadowColor='#143410';c.shadowBlur=1.6
+ c.shadowColor='#03151d';c.shadowBlur=3
  dot(0,0,radius,green,1.3);dot(0,0,1.6,green,0)
  for(let i=0;i<4;i++){c.rotate(pi*.5);line(radius-2,0,radius+6,0,green,1)}
  if(!external&&Math.abs(g.yaw)<.6){
- let span=Math.min(h*.074,w*.054)*g.zoom
- c.globalAlpha=.86;label(speed,-span,0,green,12);label(alt,span,0,green,12)
+ let span=Math.max(52,Math.min(h*.098,w*.061)*g.zoom)
+ c.globalAlpha=.97;label(speed,-span,0,green,14);label(alt,span,0,green,14)
  c.rotate(-bank)
  for(let d of [-1,1])line(16*d,0,span*.7*d,0,green,.9)}
  c.restore()
@@ -119,15 +118,80 @@ export function instruments(canvas){
   if(returning)label('APPROACH   '+(s.mission.recovery==='carrier'?'140–180':'145–215')+' KT',mid,lineY+17,'#a8eeff',13)
  }
  if(a.flash>0&&lim(sight)){c.save();c.globalAlpha=.47;fireGlow(X-h*.049,Y+h*.065,h*.095);c.restore()}
- let countdown=s.mission?Math.floor(s.time):Math.max(0,360-Math.floor(s.time)),time=s.cfg.mode===FREE?'FREE':s.cfg.mode===SWISS_FREE?'SWISS FREE':s.cfg.mode===CONTINUOUS?s.wins+' – '+s.losses:Math.floor(countdown/60)+':'+String(countdown%60).padStart(2,'0')
- let weapon=s.cfg.rules?'GUNS':!a.msl?'EMPTY':!s.armed?'HOLD':a.ready>=1?'READY':a.ready?'ACQ':'SEARCH'
+ const formation=s.cfg.mode===FREE||s.cfg.mode===SWISS_FREE
+ const combat=s.cfg.mode===CONTINUOUS
+ const elapsed=s.mission||formation?Math.floor(s.time):Math.max(0,360-Math.floor(s.time))
+ const clock=Math.floor(elapsed/60)+':'+String(elapsed%60).padStart(2,'0')
+ const value=combat?s.wins+'  /  '+s.losses:clock
+ const caption=combat?'KILLS   /   LOSSES':s.cfg.mode===SWISS_FREE?'SWISS FREE':formation?'FREE FLIGHT':s.mission?'MISSION':'REMAINING'
+ const weapon=s.cfg.rules?'GUNS':!a.msl?'EMPTY':!s.armed?'HOLD':a.ready>=1?'READY':a.ready?'ACQ':'SEARCH'
+ const compact=touch||w<850||h<495
+ const ink='#edf9ff',dim='#b9d2df',accent='#ffbc59'
+ const headText=String(Math.round(heading)%360).padStart(3,'0')+'°'
+ const gradient=(x,y,width,height)=>{
+  const paint=c.createLinearGradient(x,y,x+width,y)
+  paint.addColorStop(0,'#071520dc');paint.addColorStop(1,'#0916209e')
+  c.save();c.shadowBlur=0;c.fillStyle=paint;c.fillRect(x,y,width,height)
+  line(x,y,x+width,y,'#d8efff6b',1);c.restore()
+ }
+
+ const split=!compact&&external
+ if(ledger.hidden!==split)ledger.hidden=split
  display({speed,alt,power:Math.round(a.power*100),heading:Math.round(heading)%360,load:a.g,
-  session:time,perf:pr.fps?fps+' FPS · '+view.renderer:'',zoom:g.zoom,
-  state:['G '+a.rounds,...(s.cfg.rules?[]:['M '+a.msl,'F '+a.flares,weapon]),...(a.bombs?['B '+a.bombs]:[])].join('   ·   ')})
+  session:compact?value:caption+'    '+value,perf:pr.fps?fps+' FPS · '+view.renderer:'',zoom:g.zoom,
+  state:['G '+a.rounds,...(s.cfg.rules?[]:['M '+a.msl,'F '+a.flares,weapon]),...(a.bombs?['B '+a.bombs]:[]),
+   ...(compact?[]:['FUEL '+Math.ceil(a.fuel)+'%'])].join(' · ')})
+ if(!compact&&external){
+  // Scroll the compass continuously across north, even while orbiting.
+  const span=Math.min(144,w*.5-322)
+  c.save();c.translate(mid,24)
+  for(let deg=Math.ceil(heading-30);deg<=heading+30;deg++){
+   if(deg%5!==0)continue
+   const x=(deg-heading)*span/30
+   const bearing=(deg+360)%360
+   line(x,0,x,deg%10===0?9:5,'#ffffffcf',1.3)
+   if(deg%10===0&&Math.abs(x)>25)
+    label(['N','E','S','W'][bearing/90]||String(bearing).padStart(3,'0'),x,21,ink,13)
+  }
+  gradient(-23,10,46,24)
+  line(-5,0,0,6,accent,2);line(0,6,5,0,accent,2)
+  label(headText,0,23,ink,17)
+  c.restore()
+ }
+ const power=Math.round(a.power*100)
+ const fuel=Math.ceil(a.fuel)
+ if(!compact&&external){
+  // Group navigation on the left and weapon state on the right, leaving
+  // the aircraft, its exhaust and the recovery sightline unobstructed.
+  const bottom=h-23
+  const panelY=bottom-78
+  gradient(20,panelY,243,78)
+  gradient(w-236,panelY,216,78)
+  function readout(x,key,val,col=ink){
+   label(key,x,panelY+14,dim,12,'left')
+   label(val,x,panelY+36,col,25,'left')
+  }
+  readout(34,'SPD   KT',speed)
+  readout(112,'ALT   FT',alt)
+  readout(197,'LOAD   G',a.g.toFixed(1),Math.abs(a.g)>6?accent:ink)
+  label('THR   '+power+'%',34,bottom-14,ink,14,'left')
+  for(let i=0;i<15;i++)line(100+i*5,bottom-17,100+i*5,bottom-11,
+   i>=a.power*15/1.15?'#efffff40':i>=13?accent:green,3)
+  label('FUEL   '+fuel+'%',248,bottom-14,fuel<15?warn:ink,14,'right')
+  readout(w-220,'GUN',a.rounds)
+  readout(w-155,'MSL',s.cfg.rules?'–':a.msl)
+  readout(w-98,'FLARE',s.cfg.rules?'–':a.flares)
+  label(weapon,w-220,bottom-14,weapon==='READY'?green:accent,15,'left')
+  if(a.bombs)label((a.groundWeaponRole==='stand-off'?'AGM  ':'BOMB  ')+a.bombs,w-126,bottom-14,ink,14,'left')
+  if(a.gear)label('GEAR  ↓',w-35,bottom-14,green,14,'right')
+ }
+ if(split&&g.zoom>1.02)label(g.zoom.toFixed(1)+'×',w-17,h-124,cyan,16,'right')
  let incoming=s.shots.find(m=>m.rocket&&m.a!==a&&!m.groundStrike&&!m.decoy)
  let msg=a.dead&&s.continuous?'RESPAWNING':incoming?'⚠  MISSILE   /   FLARE':a.p.y-s.ground(a.p.x,a.p.z)<96&&!(a.gear&&s.mission&&(s.time<6||s.phase==='recovery'&&a.p.distanceTo(s.recovery)<1600))?'PULL UP':a.speed<(a.performance?.stall||50)*1.15?'STALL':a.reload?'RELOADING   /   '+a.reload.toFixed(1)+' S':s.time<s.until?s.message:''
  if(replay)msg='REPLAY    /    '+replay
- if(msg){let y=Math.max(s.mission?(sm?152:touch?141:118):98,h*.177);slab(mid-110,y-14,220,28);label(msg,mid,y,incoming?warn:gold,16)}
+ if(msg){let y=Math.max(s.mission?(sm?152:touch?141:118):touch?105:80,h*.177)
+ c.font='16px Fly';let span=Math.min(w-12,Math.max(170,c.measureText(msg).width+34))
+ slab(mid-span/2,y-14,span,28);label(msg,mid,y,incoming?warn:gold,16)}
  if(a.damage&&!a.dead)label(a.engine?'ENGINE FIRE':a.wing?'WING DAMAGE':'TAIL DAMAGE',mid,h*.76,warn,17)
  c.restore()
  }}

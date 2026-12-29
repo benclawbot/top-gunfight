@@ -1,4 +1,4 @@
-[![Top Gunfight](dist/hero.png)](https://top-gunfight.benclawbot.chatgpt.site/)
+[![Top Gunfight](docs/flight-deck.jpg)](https://top-gunfight.benclawbot.chatgpt.site/)
 
 # Top Gunfight
 
@@ -10,6 +10,26 @@ The mission catalog includes **20 Swiss sorties** across 18 named airfields, wit
 
 All aircraft still have adjustable cockpit and chase views with separate zoom levels, plus the existing cannon, missile, flare, head-tracking and throttle controls.
 
+## V23 · Flight deck
+
+Drag the aircraft to inspect it from any angle. Double-click to restore the starting angle. The Alpine dawn background is original generated artwork. The jet in front of it is the live 3D model. The preview uses a reflection probe, warm light and self-shadowing. The flight renderer adapts the materials to daylight.
+
+Press **C** to switch between the cockpit and the chase camera. The two shared cockpit layouts have curved instrument panels, live instruments and radar. They represent the game's two cockpit families. Chase view keeps speed, altitude, load, throttle and fuel on the left, with weapons and countermeasures on the right. Hold **R** past full military power to see the afterburners or use **Left Shift**. **U** hides the HUD.
+
+Swiss flights stream scenery at startup for up to fourteen seconds. Choose **Fly now** to start sooner. Detail continues to arrive in flight and depends on the network and GPU. Swiss clouds share the island's 3D density field. Sunlight through those volumes casts moving shadows across the streamed terrain.
+
+| Cockpit | Afterburners over the island |
+|---|---|
+| ![Super Hornet cockpit and flight instruments](docs/flight-panel.jpg) | ![Chase view, engine plumes and telemetry](docs/flight-chase.jpg) |
+| **Swiss Free Flight** | **Sortie briefing** |
+| ![Low-altitude test pass over Sion](docs/flight-swiss.jpg) | ![Engadin Escort loadout and recovery information](docs/flight-brief.jpg) |
+
+### Swiss scenery
+
+The renderer streams high-resolution Swissimage photography separately from the elevation mesh. At low altitude it requests zoom 17 around the aircraft, with zoom 15 providing a wider view. Higher flights use zoom 16 for the inner area or just zoom 15 at cruising altitude. A smaller mobile cache limits memory. Missing photos fall back to the base terrain imagery.
+
+Buildings use swisstopo geometry. Windows, plaster, glass, slate and terracotta are procedural materials. They approximate local architecture and do not identify the actual façade of each building. Desktop trees and buildings load in a wider field of view and fade in. Streaming can still lag during fast turns or over a slow connection.
+
 ## Flight setup
 
 Open a tile to see its choices. Click or tap a row to apply it. Escape or Cancel keeps the previous selection. On a controller, move with the stick or D-pad, select with A and cancel with B.
@@ -18,12 +38,6 @@ Open a tile to see its choices. Click or tap a row to apply it. Escape or Cancel
 - **Swiss Free Flight** offers all eight aircraft and twenty starting airfields. Payerne is the default. The flight starts airborne, and a crash returns you to your selected airfield.
 - **Defense and escort** require you to intercept incoming aircraft before they breach the marked area or reach the moving friendly flight. **Strike** requires a hit on the marked site. You can clear the skies first or break away after the hit.
 - Follow the return marker and lower the gear. Approach the carrier at 140–180 knots or a runway at 145–215 knots. Keep the wings level and the descent gentle. Swiss runways accept either direction. These are game settings.
-
-| Choose a sortie | Runway Guard |
-|---|---|
-| ![Grouped sortie picker](docs/sorties.jpg) | ![F-22 climbing over the island](docs/blue-sky.jpg) |
-| **Swiss Free Flight** | **Engadin Escort** |
-| ![Su-57 over Payerne](docs/air-3.jpg) | ![Super Hornet leaving Samedan](docs/engadin.jpg) |
 
 ## Flight checks
 
@@ -39,7 +53,7 @@ Validation: shoreline and shader tests plus native GLES3 comparison with deliber
 
 ## V21 — Cohesive atmosphere and cockpit presentation
 
-The island and Swiss map now share the same lit 3D cloud density and optical shader, world-anchored cloud shapes, cirrus and atmospheric color palette. Terrain receives cached cloud-shadow lighting; the Swiss shadow cache follows world coordinates without rebuilding each frame. No artwork from the reference simulator is included. The shared flight status layout keeps the map attribution, controls and readouts separate on narrow screens. Imported cockpits retain their original model geometry and no longer receive the fallback-only decorative instrument atlas.
+The island and Swiss map now share the same lit 3D cloud density and optical shader, world-anchored cloud shapes, cirrus and atmospheric color palette. Terrain receives cached cloud-shadow lighting; the Swiss shadow cache follows world coordinates without rebuilding each frame. No artwork from the reference simulator is included. The shared flight status layout keeps the map attribution, controls and readouts separate on narrow screens. V23 uses a registered curved instrument panel on both maps and retains the shared flight readouts in the cockpit and on compact screens.
 
 Visual reference: [DCS World volumetric weather white paper](https://www.digitalcombatsimulator.com/upload/medialibrary/4be/i4yclzs5ict5bkd1pe4bxrz0zqz1dffz/Volumetric_Weather_White_Paper.pdf). The arcade flight gameplay is unchanged.
 
@@ -54,7 +68,7 @@ and altitude-dependent aerial haze add depth on WebGL. The software fallback
 projects the same density volumes with bilinear resampling and revised lighting.
 
 **Settings → Canopy rain (visual)** enables animated airflow-dependent streaks
-in the pilot view, on either renderer. It is a decorative glass effect rather
+in the island pilot view, on either island renderer. It is a decorative glass effect rather
 than a precipitation or aerodynamic simulation. The cabin and instruments are
 composited afterward. The FPS indicator now identifies the active renderer.
 Adaptive/Performance/High detail still control the existing bounded cloud sample

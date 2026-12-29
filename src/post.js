@@ -34,7 +34,13 @@ vec3 shoulder(vec3 c){
 }
 void main(){
  vec3 c=texture(src,uv).rgb+texture(glow,uv).rgb*strength;
- c=shoulder(c);
+ // Cool the shadows, keep sunlit whites warm and soften the corners.
+ float l=dot(c,vec3(.2126,.7152,.0722));
+ c=mix(vec3(l),c,.93);
+ c=(c-.42)*1.12+.417;
+ c+=mix(vec3(-.013,.004,.023),vec3(.022,.007,-.014),smoothstep(.18,.86,l));
+ vec2 r=uv-.5;
+ c=shoulder(max(c,vec3(.0)))*(1.-.26*dot(r,r));
  float noise=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
  result=vec4(c+(noise-.5)/255.,1.);
 }`

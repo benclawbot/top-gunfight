@@ -109,5 +109,48 @@ export function alignedModel(gltf, fileName, targetLength = 22, cockpitOnly = fa
   const rootGroup = new THREE.Group()
   rootGroup.quaternion.copy(alignment(fileName))
   rootGroup.add(source)
+  if (!cockpitOnly && fileName.includes('f-15_eagle')) separateNoseGear(rootGroup,targetLength)
   return { group: rootGroup, source, size, scale: fit }
+}
+
+// The Eagle exporter left its struts, wheels and hubs under numeric mesh
+// names. Other jets with a gear animation use matching landingOn/Off groups.
+// Some nose gear triangles share a mesh with unrelated surfaces. Partition
+// the fitted model once, keeping cached GLTF buffers untouched for replay.
+function separateNoseGear(group,length){
+  group.updateMatrixWorld(true)
+  const point=new THREE.Vector3()
+  for (const index of [19,21,33,38,47,63]){
+    const mesh=group.getObjectByName('Object_'+index)
+    if(!mesh?.isMesh)continue
+    const g=mesh.geometry, xyz=g.attributes.position
+    const mask=new Uint8Array(xyz.count)
+    for(let i=0;i<xyz.count;i++){
+      const {x,y,z}=point.fromBufferAttribute(xyz,i).applyMatrix4(mesh.matrixWorld).multiplyScalar(22/length)
+      mask[i]=Math.abs(x)<.4 && y<-.26 && z< -3.1 && z> -6.35
+    }
+    const body=[],gear=[]
+    for(let i=0;i<(g.index?.count??xyz.count);i+=3){
+      const a=g.index?.getX(i)??i,b=g.index?.getX(i+1)??i+1,c=g.index?.getX(i+2)??i+2
+      ;(mask[a]||mask[b]||mask[c]?gear:body).push(a,b,c)
+    }
+    if(!gear.length)continue
+    const section=indices=>{
+      const copy=new THREE.BufferGeometry()
+      copy.attributes={...g.attributes}
+      copy.setIndex(indices)
+      return copy
+    }
+    mesh.geometry=section(body)
+    const part=new THREE.Mesh(section(gear),mesh.material)
+    part.name='Eagle-landingOn-'+index
+    mesh.add(part)
+  }
+}
+const eagleGear=new Set(['Object_36','Object_12','Object_20','Object_23','Object_26','Object_74','Object_75'])
+export function gearState(model,down,eagle=false) {
+  model.traverse(node=>{
+    if (/landing.*off/i.test(node.name)) node.visible=!down
+    else if (/landing.*on/i.test(node.name)||eagle&&eagleGear.has(node.name)) node.visible=down
+  })
 }

@@ -1,9 +1,13 @@
-import * as THREE from 'three'
+import { groundPhotos } from './swiss-imagery.js'
+import { dressScenery } from './swiss-scenery.js'
+import { alpineCockpit } from './alpine-cockpit.js'
 import { createSwissAtmosphere } from './swiss-atmosphere.js'
+import { skyProbe } from './lighting.js'
+import * as THREE from 'three'
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js'
 import { TilesRenderer } from '3d-tiles-renderer/three'
 import {
-  GLTFExtensionsPlugin, ImageOverlayPlugin, QuantizedMeshPlugin,
+  TilesFadePlugin, GLTFExtensionsPlugin, ImageOverlayPlugin, QuantizedMeshPlugin,
   ReorientationPlugin, UnloadTilesPlugin, XYZTilesOverlay,
 } from '3d-tiles-renderer/three/plugins'
 import { SWISS_AIRFIELDS, SWISS_ORIGIN, swissLocal } from './switzerland.js'
@@ -68,9 +72,6 @@ class SwissImagery extends XYZTilesOverlay {
 }
 
 function addReorientation(tiles) {
-  Object.assign(tiles.lruCache, {
-    minSize: 100, maxSize: 500, minBytesSize: 48 * 2**20, maxBytesSize: 120 * 2**20,
-  })
   tiles.registerPlugin(new ReorientationPlugin({
     lat: SWISS_ORIGIN.lat * Math.PI / 180,
     lon: SWISS_ORIGIN.lon * Math.PI / 180,
@@ -94,7 +95,7 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
   const renderer = sharedRenderer || new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance', logarithmicDepthBuffer: true })
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.16
+  renderer.toneMappingExposure = .86
   renderer.setClearColor(0x3288cf, 1)
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5))
   const status = document.createElement('div')
@@ -102,10 +103,11 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
     status.hidden = false
     if (canvas.parentElement !== parent) parent.append(canvas)
     canvas.className = 'switzerland-world-layer'
-    renderer.toneMappingExposure = 1.16
+    renderer.toneMappingExposure = .86
     canvas.hidden = false
   }
   const deactivate = () => {
+    photos.pause()
     status.hidden = true
     if (previewHost && canvas.parentElement !== previewHost) previewHost.append(canvas)
     else if (borrowsSourceCanvas && canvas.parentElement !== originalParent) originalParent?.append(canvas)
@@ -114,24 +116,28 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
     canvas.hidden = !previewHost && !borrowsSourceCanvas
     if (previewRenderer) {
       renderer.setClearColor(0x000000, 0)
-      renderer.toneMappingExposure = 1.22
+      renderer.toneMappingExposure = 1
+      renderer.shadowMap.needsUpdate = true
     }
   }
   activate()
 
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(0x3288cf)
-  scene.fog = new THREE.Fog(0x9fc9e8, 42000, 220000)
+  scene.fog = new THREE.FogExp2(0xafcae4, .000042)
+  scene.environment = skyProbe()
   const atmosphere = createSwissAtmosphere(scene,renderer)
-  scene.add(new THREE.HemisphereLight(0xceeaff, 0x394d5a, 1.28))
-  const sun = new THREE.DirectionalLight(0xffefcf, 3.0)
+  scene.add(new THREE.HemisphereLight(0xe1eeff, 0x576e8f, 1.02))
+  const sun = new THREE.DirectionalLight(0xffe5c1, 3.1)
   sun.position.copy(atmosphere.sunDirection).multiplyScalar(60000)
   scene.add(sun)
-  const fill = new THREE.DirectionalLight(0x5caeff, .7)
+  const fill = new THREE.DirectionalLight(0xa1caff, .42)
   fill.position.set(37000, 10000, -28000)
   scene.add(fill)
+  const device = matchMedia('(max-width: 700px), (pointer: coarse)').matches ? 'mobile' : 'desktop'
+  const updatePanel = alpineCockpit(scene,sourceView)
 
-  const camera = new THREE.PerspectiveCamera(82, 1, 1, 250000)
+  const camera = new THREE.PerspectiveCamera(82, 1, .08, 250000)
   camera.position.set(0, 1500, 0)
   const raycaster = new THREE.Raycaster()
   raycaster.firstHitOnly = true
@@ -141,7 +147,12 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
   let terrainModels = 0, terrainFailed = false
 
   const terrain = new TilesRenderer(TERRAIN_URL)
-  terrain.errorTarget = 4
+  // The three tile sets and the image overlay share one LRU. Leave room
+  // for orthophotos, buildings and vegetation together during a low pass.
+  Object.assign(terrain.lruCache, {
+    minSize: 250, maxSize: 1900, minBytesSize: 96 * 2**20,
+    maxBytesSize: (device==='mobile'?174:304) * 2**20,
+  })
   terrain.maxDepth = 17
   terrain.fetchOptions = { ...terrain.fetchOptions, mode: 'cors', cache: 'force-cache' }
   terrain.registerPlugin(new SwissTerrainPlugin({ useRecommendedSettings: false, generateNormals: true, smoothSkirtNormals: true }))
@@ -152,11 +163,12 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
   })
   terrain.registerPlugin(new ImageOverlayPlugin({ renderer, overlays: [imagery], resolution: 256 }))
   scene.add(terrain.group)
+  const photos=groundPhotos(terrain,SWISSIMAGE_URL,device==='mobile')
   terrain.addEventListener('load-model', e => { atmosphere.shadeModel(e.scene); terrainModels++; terrainFailed = false; groundCache.clear() })
   terrain.addEventListener('dispose-model', () => groundCache.clear())
   terrain.addEventListener('load-error', () => { terrainFailed = true })
 
-  const device = matchMedia('(max-width: 700px), (pointer: coarse)').matches ? 'mobile' : 'desktop'
+
   let buildings = null, vegetation = null
   const loadGltfTiles = (url, errorTarget, maxDepth) => {
     const tiles = new TilesRenderer(url)
@@ -168,12 +180,14 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
     draco.setDecoderConfig({ type: 'wasm' })
     draco.preload()
     tiles.registerPlugin(new GLTFExtensionsPlugin({ dracoLoader: draco }))
+    dressScenery(tiles,url===VEGETATION_URL)
+    tiles.registerPlugin(new TilesFadePlugin({fadeDuration:url===VEGETATION_URL?1250:800,fadeRootTiles:true,maximumFadeOutTiles:128}))
     addReorientation(tiles)
     scene.add(tiles.group)
     return tiles
   }
-  buildings = loadGltfTiles(BUILDINGS_URL, device === 'mobile' ? 16 : 8, device === 'mobile' ? 12 : 16)
-  if (device === 'desktop') vegetation = loadGltfTiles(VEGETATION_URL, 12, 14)
+  buildings = loadGltfTiles(BUILDINGS_URL, device === 'mobile' ? 6 : 2.35, device === 'mobile' ? 12 : 16)
+  if (device === 'desktop') vegetation = loadGltfTiles(VEGETATION_URL, 3.8, 16)
 
   const fieldPositions = Object.values(SWISS_AIRFIELDS).map(field => ({
     ...field, local: swissLocal(field.lat, field.lon, field.elevation + 50),
@@ -211,10 +225,17 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
     const focal = 1 / (2 * tan * aspect)
     return { x: .5 + local.x / (2 * depth * tan * aspect), y: .5 - local.y / (2 * depth * tan), d: depth, f: focal }
   }
+  // Traverse a wider frustum for nearby scenery so side tiles and the next
+  // stretch of the flight path begin loading before entering the frame.
+  let nearSurface=false
+  const sceneryCamera=new THREE.PerspectiveCamera()
   const setTilesCamera = tiles => {
     if (!tiles) return
-    tiles.setCamera(camera)
-    tiles.setResolutionFromRenderer(camera, renderer)
+    tiles.setCamera(sceneryCamera)
+    // Keep streaming range independent of adaptive pixel-ratio changes. A
+    // temporary frame drop must not unload the trees we are approaching.
+    const reference=device==='mobile'?640:960
+    tiles.setResolution(sceneryCamera,reference*camera.aspect,reference)
     tiles.update()
   }
   const render = (state, gaze, prefs, width, height, quality = 1) => {
@@ -240,13 +261,25 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
       rotation.multiply(qrot(.135 / gaze.zoom, 0, 0))
       camera.fov = prefs.lens || 68
     }
-    camera.fov = 2 * Math.atan(Math.tan(camera.fov * rad / 2) / gaze.zoom) / rad
+    const span = external ? clamp(camera.aspect,1.05,2.2) : clamp(camera.aspect,1.02,2.25)
+    camera.fov = 2 * Math.atan(Math.tan(camera.fov * rad / 2) / (gaze.zoom*span)) / rad
     camera.position.copy(cameraPosition)
     camera.quaternion.copy(rotation)
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld(true)
+    terrain.errorTarget = (device === 'mobile' ? 3.8 : 2.4) / clamp(quality,.75,1.2)
     terrain.setCamera(camera); terrain.setResolutionFromRenderer(camera, renderer); terrain.update()
-    setTilesCamera(buildings); setTilesCamera(vegetation)
+    const agl=actor.p.y-ground(actor.p.x,actor.p.z)
+    nearSurface=agl<800
+    photos.update(actor.p,forward(rotation),agl)
+    sceneryCamera.copy(camera)
+    sceneryCamera.fov=Math.min(130,1.25*camera.fov)
+    sceneryCamera.far=4600
+    sceneryCamera.updateProjectionMatrix()
+    setTilesCamera(buildings)
+    sceneryCamera.far=2850
+    sceneryCamera.updateProjectionMatrix()
+    setTilesCamera(vegetation)
     if (state.time === 0 && state.runway) {
       // Wait for the mesh at this runway, not an unrelated tile left from the previous flight.
       point.set(actor.p.x, 40000, actor.p.z)
@@ -259,7 +292,7 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
     }
     atmosphere.update(camera,state.time || 0,quality)
     const view = {
-      project, cam: cameraPosition, rot: rotation, external, cockpit: (u, v) => ({ x: u, y: v, d: 18 }),
+      project, cam: cameraPosition, rot: rotation, external, usesPanelAtlas:!external, cockpit: updatePanel(actor,external,project),
       haze: sat((cameraPosition.y - 9000) / 50000), front: forward(rotation), ground,
       renderer: 'swisstopo', scene, camera, sharedRenderer: renderer,
     }
@@ -284,8 +317,21 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
     render, ground, resize, scene, camera, renderer, activate, deactivate,
     get canvas() { return canvas },
     get gpu() { return true },
+    get detailReady() {
+      // Seeing one parcel is too early to start a low pass. Give the
+      // neighborhood time to fill, without waiting on a sparse valley forever.
+      if(nearSurface){
+        for(const layer of [buildings,vegetation]){
+          if(!layer||layer.stats.failed)continue
+          if(layer.visibleTiles.size<32&&(layer.stats.downloading||layer.stats.parsing||!layer.visibleTiles.size))return false
+        }
+      }
+      let local=0
+      for(const tile of terrain.visibleTiles)if(tile.internal.depth>=12&&++local>=5)return true
+      return false
+    },
     get terrainReady() { return terrainModels > 0 },
     get terrainFailed() { return terrainFailed },
-    dispose() { atmosphere.dispose(); terrain.dispose(); buildings?.dispose(); vegetation?.dispose(); if (!sharedRenderer) renderer.dispose(); status.remove(); if (previewHost || borrowsSourceCanvas) deactivate(); else canvas.remove() },
+    dispose() { atmosphere.dispose(); photos.dispose(); terrain.dispose(); buildings?.dispose(); vegetation?.dispose(); if (!sharedRenderer) renderer.dispose(); status.remove(); if (previewHost || borrowsSourceCanvas) deactivate(); else canvas.remove() },
   }
 }

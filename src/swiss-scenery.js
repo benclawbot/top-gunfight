@@ -1,0 +1,80 @@
+import * as THREE from 'three'
+
+// Swiss Buildings 3D supplies footprints, walls and roof planes. Use the actual
+// face normal and world-space metres to keep window rows stable through turns.
+const common=`
+ varying vec3 worldPoint;
+ float randCell(vec2 p){
+  vec3 h=fract(p.xyx*vec3(.1031,.103,.0973));
+  h+=dot(h,h.yzx+33.33);
+  return fract((h.x+h.y)*h.z);
+ }
+ float band(float x,float width,float aa){
+  return 1.-smoothstep(width-aa,width+aa,abs(x));
+ }
+`
+const buildings=`
+ vec3 dpdx=dFdx(worldPoint),dpdy=dFdy(worldPoint);
+ vec3 face=normalize(cross(dpdx,dpdy));
+ vec3 light=normalize(vec3(.754,.592,-.283));
+ float footprint=max(length(dpdx),length(dpdy));
+ float sun=max(0.,dot(face,light));
+ float roof=smoothstep(.38,.66,face.y);
+ float y=worldPoint.y+dot(worldPoint.xz,worldPoint.xz)/12736000.;
+ vec2 ground=worldPoint.xz;
+ vec2 along=abs(face.x)>abs(face.z)?vec2(0.,1.):vec2(1.,0.);
+ vec2 uv=vec2(dot(ground,along),y);
+ float seed=.5+.32*sin(ground.x*.047+ground.y*.051)+.17*cos(ground.x*.18-ground.y*.074);
+ float detail=1.-smoothstep(1.,7.,footprint);
+ vec3 stucco=mix(vec3(.26,.245,.213),vec3(.66,.615,.52),seed);
+ vec2 repeatUV=uv/vec2(3.45,3.12);
+ vec2 f=fract(repeatUV)-.5;
+ float pane=randCell(floor(repeatUV));
+ float aa=clamp(.24*footprint,.012,.24);
+ float frame=band(f.x,.287,aa)*band(f.y,.325,aa);
+ float window=band(f.x,.245,aa)*band(f.y,.261,aa);
+ vec3 glass=mix(vec3(.017,.036,.053),vec3(.18,.246,.307),pane*pane);
+ vec3 wall=mix(stucco,vec3(.125,.11,.1),frame);
+ wall=mix(wall,glass,window*(1.-band(f.x,.014,aa)));
+ wall*=1.-.3*band(f.y+.31,.025,aa);
+ wall=mix(stucco*.75,wall,detail);
+ vec3 shingles=mix(vec3(.074,.085,.109),vec3(.32,.096,.046),smoothstep(.32,.72,seed));
+ if(face.y>.982)shingles=mix(vec3(.092,.115,.13),vec3(.31,.295,.265),.5+.5*sin(y*2.));
+ vec2 tile=ground*vec2(2.8,4.);
+ float seams=band(fract(tile.y)-.5,.042,.038);
+ shingles*=1.+(.18*(randCell(floor(tile))-.5)-.26*seams)*(1.-smoothstep(.12,.65,footprint));
+ vec3 facade=mix(wall,shingles,roof);
+ facade*=vec3(.36,.418,.51)+sun*vec3(.96,.82,.65);
+ diffuseColor.rgb=facade;
+`
+const trees=`
+ vec2 cell=floor(worldPoint.xz/6.);
+ float noise=randCell(cell);
+ vec3 leaf=mix(vec3(.017,.039,.024),vec3(.072,.116,.045),noise);
+ vec3 n=normalize(cross(dFdx(worldPoint),dFdy(worldPoint)));
+ float sun=max(dot(n,normalize(vec3(.754,.592,-.283))),0.);
+ diffuseColor.rgb=leaf*(vec3(.57,.67,.76)+vec3(1.04,.99,.79)*sun);
+`
+
+export function dressScenery(tiles,forest){
+ tiles.registerPlugin({name:'SWISS_SURFACES',processTileModel(scene){
+  const materials=new Map()
+  scene.traverse(node=>{
+   if(!node.isMesh)return
+   function surface(source){
+    if(materials.has(source))return materials.get(source)
+    const m=new THREE.MeshBasicMaterial({side:source.side,fog:true})
+    m.customProgramCacheKey=()=>forest?'trees':'facades'
+    m.onBeforeCompile=shader=>{
+     shader.vertexShader='varying vec3 worldPoint;\n'+shader.vertexShader.replace(
+      '#include <project_vertex>',`#include <project_vertex>
+       worldPoint=cameraPosition+mvPosition.xyz*mat3(viewMatrix);`)
+     shader.fragmentShader=common+shader.fragmentShader.replace('#include <color_fragment>',forest?trees:buildings)
+    }
+    materials.set(source,m)
+    return m
+   }
+   node.material=Array.isArray(node.material)?node.material.map(surface):surface(node.material)
+  })
+ }})
+}

@@ -1,19 +1,45 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#031023"><title>Top Gunfight</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='red' d='M1 7h30L16 29z'/%3E%3Cpath fill='white' d='M16 1l4 14 11 6-12-1v9h-6v-9L1 21l11-6z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=22"></head><body>
+<link rel="stylesheet" href="style.css?v=23"><link rel="stylesheet" href="flight.css?v=23"></head><body>
 <div id="world"></div><canvas id="hud"></canvas>
 <main id="menu">
-<picture><source media="(max-aspect-ratio: 1/1)" srcset="portrait.png"><img alt="Top Gunfight" src="hero.png"><canvas id="modelPreview" aria-hidden="true"></canvas></picture>
-<section id="hangar">
-<div class="line"><span class="stripe"></span><strong>FLIGHT SETUP</strong><i></i><span id="padState">SOLO</span></div>
-<div class="sortie">
-<button id="air"><small>AIRCRAFT</small><span>F/A-18F Super Hornet</span></button>
-<button id="mode"><small>MODE</small><span>Continuous</span></button>
-<button id="rules"><small>LOADOUT</small><span>Guns + missiles</span></button>
-<button id="entry"><small>START</small><span>Coastal merge</span></button>
-<button id="fly" class="hot"><svg width="32" height="32" viewBox="0 0 30 30" fill="currentColor"><path d="M15 0l2 4 1 7 11 8v3l-11-3-1 6 4 3v2l-6-2-6 2v-2l4-3-1-6-11 3v-3l11-8 1-7z"/></svg><b>FLY</b></button></div>
-<div class="foot"><button id="manual">Controls</button><button id="prefs">Settings</button><button id="sound">Sound on</button><span id="load">Preparing flight…</span></div></section>
+<div id="vista"></div>
+<section id="hangar" aria-label="Flight setup">
+ <header>
+  <div class="brand"><svg viewBox="0 0 84 44" aria-hidden="true"><path fill="currentColor" d="M0 5h32l4 6H7zm10 10h24l4 6H17zm11 10h16l4 6H28zM84 5H52l-4 6h29zM74 15H50l-4 6h21zM63 25H47l-4 6h13z"/><path fill="#ffb244" d="M42 0l8 29-8 13-8-13z"/><path fill="#10212b" d="M42 11l2 19-2 4-2-4z"/></svg>TOP GUNFIGHT</div>
+  <div class="tools">
+   <button id="manual"><svg viewBox="0 0 24 24"><path d="M8 6h8q4 0 5 5l1 6q0 4-4 1l-3-3H9l-3 3q-4 3-4-1l1-6q1-5 5-5Z M6 11h4m-2-2v4m7-1h.2M18 10h.2"/></svg><span>Controls</span></button>
+   <button id="sound"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z"/><path class="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14"/><path class="mute" d="m16 9 6 6m-6 0 6-6"/></svg><span>Sound on</span></button>
+   <button id="prefs"><svg viewBox="0 0 24 24"><path d="M3 6h9m4 0h5M3 12h4m4 0h10M3 18h10m4 0h4"/><circle cx="14" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="15" cy="18" r="2"/></svg><span>Settings</span></button>
+  </div>
+ </header>
+ <div class="exhibit">
+  <div id="showcase"><canvas id="modelPreview" aria-label="Drag to view your aircraft"></canvas></div>
+  <section class="identity">
+   <div class="kicker"><i></i><b id="role"></b></div>
+   <h1 id="designation"></h1><h2 id="callsign"></h2>
+   <div class="specs" id="specs"></div>
+   <button id="air"><small>Aircraft</small><span></span><b>Change aircraft</b><i></i></button>
+  </section>
+  <div id="modelStatus" aria-live="polite"></div>
+ </div>
+ <div class="dispatch">
+  <div class="line"><strong>Flight setup</strong><i></i><span id="padState">SOLO</span><span id="load">Preparing flight…</span></div>
+  <div class="sortie">
+   <button id="mode"><small>Mode</small><span>Continuous</span></button>
+   <button id="entry"><small>Start</small><span>Coastal merge</span></button>
+   <button id="rules"><small>Loadout</small><span>Guns + missiles</span></button>
+   <button id="fly" class="hot"><svg width="34" height="34" viewBox="0 0 30 30" fill="currentColor"><path d="M15 0l2 4 1 7 11 8v3l-11-3-1 6 4 3v2l-6-2-6 2v-2l4-3-1-6-11 3v-3l11-8 1-7z"/></svg><b>Fly</b></button>
+  </div>
+ </div>
+</section>
 </main>
+<section id="approach" hidden>
+ <div><small>Switzerland &nbsp; / &nbsp; Flight preparation</small>
+ <h2 id="baseName"></h2>
+ <span role="status">Streaming terrain and imagery · © swisstopo</span>
+ <button id="skipTiles">Fly now</button></div>
+</section>
 <div id="flightChrome" hidden>
   <div class="flight-topline">
     <nav id="bar" aria-label="Flight controls" hidden><button id="pause" aria-label="Pause"><i class="pause-glyph" aria-hidden="true"></i></button><button id="cam">CHASE</button><button id="lock">LOCK</button><button id="eye">TRACK</button><button id="fs" aria-label="Fullscreen"><i class="screen-glyph" aria-hidden="true"></i></button></nav>
@@ -37,4 +63,4 @@
 <div id="modal" hidden><article id="card" role="dialog" aria-modal="true" aria-label="Flight menu"></article></div>
 <div id="error" hidden></div>
 <script>window.onerror=function(m,s,l){let e=document.getElementById('error');e.hidden=false;e.textContent=m+' · '+l};window.onunhandledrejection=e=>onerror(String(e.reason),'',0)</script>
-<script defer src="game.js?v=22"></script></body></html>
+<script defer src="game.js?v=23"></script></body></html>

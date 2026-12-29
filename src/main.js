@@ -11,7 +11,7 @@ import {SWISS_AIRFIELDS} from './switzerland.js'
 import {FlightModels} from './flight-models.js'
 const $=i=>document.getElementById(i), hud=instruments($('hud')),pad=new Controller(),audio=new Engine()
 const defaults={air:1,fieldId:'payerne',airframeId:'fa-18f',missionId:'deck-shield',missionDifficulty:1,mode:CONTINUOUS,entry:0,rules:0,level:1,auto:false,open:false,expert:false,sound:true,chase:false,clean:false,touch:'Auto',look:1,follow:10,mark:true,lead:true,invert:false,returnOrbit:true,fps:false,motion:.65,quality:0,canopyRain:false,profiles:{}}
-const camera={x:0,y:0,z:0,pitch:0,yaw:0,tilt:0,fov:90,distance:36,height:7,offset:0,lens:68,roll:1}
+const camera={x:0,y:0,z:0,pitch:0,yaw:0,tilt:0,fov:82,distance:37,height:8,offset:0,lens:62,roll:.72}
 let saved={};try{saved=JSON.parse(localStorage.topGunfight||'{}')}catch{}
 let pr={...defaults,...flightPrefs(saved)}
 const profile=()=>{let high=s?.cfg.entry===2
@@ -34,7 +34,24 @@ function syncMissionAircraft(){
  if(pr.mode===MISSION&&!missionById(pr.missionId).aircraft.includes(pr.airframeId))pr.airframeId=missionById(pr.missionId).aircraft[0]
  pr.air=AIRFRAMES[pr.airframeId].visualType
 }
-function updateModelPreview(){if(pr.mode===MISSION&&state==='menu'){syncMissionAircraft();aircraftPreview.show(AIRFRAMES[pr.airframeId].asset)}else aircraftPreview.hide()}
+const designations={
+ 'fa-18f':['F/A-18F','Super Hornet'], 'f-22':['F-22','Raptor'], 'f-15':['F-15','Eagle'],
+ 'su-57':['Su-57','Sukhoi'], 'su-35':['Su-35','Sukhoi'], 'su-35s':['Su-35S','Flanker-E'],
+ 'rafale-c':['Rafale C','Dassault'], 'mirage-2000d':['Mirage','2000D']
+}
+aircraftPreview.onStatus=text=>$('modelStatus').textContent=text
+function updateModelPreview(){
+ const id=pr.airframeId,aircraft=AIRFRAMES[id]
+ const [designation,callsign]=designations[id]
+ $('designation').textContent=designation
+ $('callsign').textContent=callsign
+ $('role').textContent=aircraft.role.replaceAll('-',' ')
+ $('specs').textContent='Mach '+aircraft.maxMach+'   /   '+(aircraft.carrier?'Carrier capable':'Land based')
+ $('air').setAttribute('aria-label','Change aircraft, '+aircraft.name)
+ if(state==='menu'||state==='modal'&&backTo==='menu'){
+  aircraftPreview.show(aircraft.asset)
+ }else aircraftPreview.hide()
+}
 function refresh(){
  syncMissionAircraft()
  $('air').querySelector('span').textContent=AIRFRAMES[pr.airframeId]?.name||items.air[pr.air]
@@ -46,9 +63,13 @@ function refresh(){
  if(pr.mode===MISSION){$('entry').querySelector('small').textContent='SORTIE';$('entry').querySelector('span').textContent=missionById(pr.missionId).title}
  else if(pr.mode===SWISS_FREE){$('entry').querySelector('small').textContent='START ABOVE';$('entry').querySelector('span').textContent=SWISS_AIRFIELDS[pr.fieldId].name}
  else{$('entry').querySelector('small').textContent='START';$('entry').querySelector('span').textContent=items.entry[pr.entry]}
- $('sound').textContent='Sound '+(pr.sound?'on':'off')
+ $('sound').querySelector('span').textContent='Sound '+(pr.sound?'on':'off')
+ $('sound').setAttribute('aria-pressed',String(pr.sound))
+ for(const id of ['sound','prefs','manual'])$(id).setAttribute('aria-label',$(id).querySelector('span').textContent)
+ $('load').classList.toggle('ready',loaded&&!waiting)
  $('load').textContent=waiting?'Loading…':loaded?'READY':'Preparing flight…'
  touch=pr.touch==='On'||pr.touch==='Auto'&&(matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0)
+ $('approach').hidden=state!=='fly'||!s?.preparing
  $('touch').hidden=!touch||state!=='fly'||pr.clean
  $('bar').hidden=(state!=='fly'||pr.clean)&&state!=='replay';$('bar').classList.toggle('replaying',state==='replay')
  $('flare').hidden=$('missile').hidden=!!(s?.cfg.rules??pr.rules)
@@ -74,6 +95,7 @@ function refresh(){
  save()
 }
 const levels=['Rookie','Veteran','Ace']
+const operation={'air-defense':'Air defense',escort:'Escort','stand-off-strike':'Stand-off','precision-strike':'Precision'}
 let picker=null
 function choose(key){
  const mission=pr.mode===MISSION, swissFree=pr.mode===SWISS_FREE
@@ -116,7 +138,12 @@ function fly(reset=true){
  const cfg=flightConfig(pr,round)
  s=new Duel(cfg,(isSwiss?swiss:r).ground)
  startingMission=false
- if(s.runway)s.waitUntil=now()+10000
+ if(isSwiss){
+  s.preparing=true
+  s.waitUntil=now()+14000
+  $('baseName').textContent=(s.runway||SWISS_AIRFIELDS[pr.fieldId]).name
+  for(const actor of [s.a,...s.bogeys])flightModels.ensureAirframe(actor.modelId)
+ }
  if(s.cfg.entry===2)g.chase=true
  if(s.cfg.entry===1&&!pr.auto&&!g.chase){
   g.yaw=.41;g.pitch=.48;g.heading=qrot(g.pitch,-g.yaw,0)
@@ -125,11 +152,20 @@ function fly(reset=true){
  state='fly';page='';focus=null;clear();refresh();prev=now();document.activeElement?.blur();draw()
 }
 $('fly').onclick=()=>fly()
+function enterSwissFlight(){
+ if(!s?.preparing)return
+ s.preparing=false
+ $('approach').hidden=true
+ if(s.runway)s.tip('LAUNCH   /   '+s.mission.title.toUpperCase(),2.4)
+ prev=now()
+}
+$('skipTiles').onclick=enterSwissFlight
 function act(a){
  if(state==='replay'){if(a==='pause'){s=os;g=og;draw();finish(false)}else if(a==='cam'){g.swap();$('cam').textContent=g.chase?'PILOT':'CHASE'}return}
  if(state!=='fly')return
  if(a==='pause'){dialog('pause');return}
  if(a==='view'){dialog('view');return}
+ if(s.preparing&&a!=='cam')enterSwissFlight()
  if(a==='lock'||a==='center'||a==='reset'||a==='eye')g.entryLook=false
  if(a==='lock'){s.toggle();g.track=true;g.override=0;if(!s.a.lock)g.center()}
  if(a==='missile')s.launch(s.a)
@@ -159,9 +195,9 @@ function resume(){
 function home(){state='menu';page='';startingMission=false;focus=null;s=null;g=null;history=[];og=os=null;pr.clean=false;clear();refresh()}
 function finish(add=true){
  if(add&&pr.mode===1&&s.outcome!=='Draw')scores[s.outcome==='Victory'?0:1]++
- state='end';page='end';clear();$('modal').classList.remove('view')
+ state='end';page='end';clear();$('modal').classList.remove('view','picker')
  let series=pr.mode===1
- $('card').innerHTML='<h1>'+s.outcome+'</h1><p>'+(s.cause||'Time limit')+' · '+Math.floor(s.time)+' seconds · '+s.hits+' hits'+(series?'<br>Round '+round+' of 3 &nbsp; '+scores.join(' – '):'')+'</p>'+button(series&&round<3?'Next round':'Fly again','again',1)+(history.length?button('Replay last '+Math.min(20,Math.ceil(s.time))+' seconds','replay'):'')+button('Flight setup','home')
+ $('card').dataset.page='end';$('card').innerHTML='<h1>'+s.outcome+'</h1><p>'+(s.cause||'Time limit')+' · '+Math.floor(s.time)+' seconds · '+s.hits+' hits'+(series?'<br>Round '+round+' of 3 &nbsp; '+scores.join(' – '):'')+'</p>'+button(series&&round<3?'Next round':'Fly again','again',1)+(history.length?button('Replay last '+Math.min(20,Math.ceil(s.time))+' seconds','replay'):'')+button('Flight setup','home')
  refresh();focus=null
 }
 function dialog(p){
@@ -171,10 +207,12 @@ function dialog(p){
  let content=''
  if(p==='choose'){
   const {key,rows,field}=picker
-  content='<h1>Choose '+$(key).querySelector('small').textContent.toLowerCase()+'</h1>'
+  const title=field==='fieldId'?'airfield':$(key).querySelector('small').textContent.toLowerCase()
+  content='<h1>Choose '+title+'</h1>'
   rows.forEach(([id,title,group],i)=>{
    if(group&&rows[i-1]?.[2]!==group)content+='<h2>'+group+'</h2>'
-   content+='<button data-choice="'+i+'" aria-pressed="'+(pr[field]===id)+'">'+title+'</button>'
+   const detail=field==='missionId'?operation[missionById(id).role]:field==='airframeId'?AIRFRAMES[id].role.replaceAll('-',' '):null
+   content+='<button data-choice="'+i+'" aria-pressed="'+(pr[field]===id)+'">'+title+(detail?'<small>'+detail+'</small>':'')+'</button>'
   })
   content+=b('Cancel','back')
  }
@@ -185,13 +223,16 @@ function dialog(p){
  if(p==='mission'){
   const mission=missionById(pr.missionId),aircraft=missionAircraft(),fit=loadoutFor(mission.id,pr.airframeId),threat=difficultyFor(mission.id,pr.missionDifficulty)
   const core=MISSIONS.filter(m=>!m.switzerland),swissOps=MISSIONS.filter(m=>m.switzerland),runway=mission.switzerland?mission.airfield.name+' · RWY '+mission.runway:null
-  content='<h1>'+mission.title+'</h1><p>'+mission.brief+'</p><label>Mission <select data-mission="mission"><optgroup label="Top Gunfight sorties">'+core.map(m=>'<option value="'+m.id+'" '+(m.id===mission.id?'selected':'')+'>'+m.title+'</option>').join('')+'</optgroup><optgroup label="Switzerland operations">'+swissOps.map(m=>'<option value="'+m.id+'" '+(m.id===mission.id?'selected':'')+'>'+m.title+'</option>').join('')+'</optgroup></select></label><label>Aircraft <select data-mission="aircraft">'+aircraft.map(a=>'<option value="'+AIRFRAME_IDS.find(id=>AIRFRAMES[id]===a)+'" '+(a===AIRFRAMES[pr.airframeId]?'selected':'')+'>'+a.name+'</option>').join('')+'</select></label><label>Threat level <select data-mission="difficulty">'+['Rookie','Veteran','Ace'].map((x,i)=>'<option '+(pr.missionDifficulty===i+1?'selected':'')+'>'+x+'</option>').join('')+'</select></label><p><strong>'+threat.bogeys+' bogeys</strong> · launch: '+(runway||mission.launch)+' · recovery: '+(runway||mission.recovery)+'</p><p><strong>Automatic loadout</strong><br>'+fit.selected.map(item=>(item.store?.name||item.role)+' × '+(item.count||item.rounds||1)).join('<br>')+'</p>'+b('Launch sortie','launchMission',1)+b('Back to hangar','back')
+  const base=runway||(mission.launch==='carrier'?'USS Enterprise':'Island airfield')
+  const stations=fit.selected.map(item=>'<li><span>'+(item.store?.name||item.role)+'</span><b>× '+(item.count||item.rounds||1)+'</b></li>').join('')
+  content='<div class="operation">'+(mission.switzerland?'Switzerland':'Island and carrier')+' &nbsp; / &nbsp; '+operation[mission.role]+'</div><h1>'+mission.title+'</h1><p>'+mission.brief+'</p><label>Mission <select data-mission="mission"><optgroup label="Top Gunfight sorties">'+core.map(m=>'<option value="'+m.id+'" '+(m.id===mission.id?'selected':'')+'>'+m.title+'</option>').join('')+'</optgroup><optgroup label="Switzerland operations">'+swissOps.map(m=>'<option value="'+m.id+'" '+(m.id===mission.id?'selected':'')+'>'+m.title+'</option>').join('')+'</optgroup></select></label><label>Aircraft <select data-mission="aircraft">'+aircraft.map(a=>'<option value="'+AIRFRAME_IDS.find(id=>AIRFRAMES[id]===a)+'" '+(a===AIRFRAMES[pr.airframeId]?'selected':'')+'>'+a.name+'</option>').join('')+'</select></label><label>Threat level <select data-mission="difficulty">'+['Rookie','Veteran','Ace'].map((x,i)=>'<option '+(pr.missionDifficulty===i+1?'selected':'')+'>'+x+'</option>').join('')+'</select></label><div class="base"><span>Launch &amp; recovery<b>'+base+'</b></span><span>Hostiles<b>'+threat.bogeys+'</b></span></div><h2>Automatic loadout</h2><ul class="stores">'+stations+'</ul>'+b('Launch sortie','launchMission',1)+b('Back to hangar','back')
  }
  if(p==='view'){
  content='<h1>'+(g.chase?'Chase view':'Pilot view')+'</h1>'+b(g.chase?'Switch to cockpit':'Switch to chase','swap')+(g.chase?sl('Distance','distance',18,90)+sl('Height','height',0,50)+sl('Offset','offset',-9,9)+sl('Field of view','lens',40,100)+sl('Roll follow','roll',0,1,.05)+op('Return orbit','returnOrbit'):sl('Field of view','fov',55,115)+sl('Seat height','y',-10,11)+sl('Fore / aft','z',-13,13)+sl('Lean','x',-11,11)+sl('Pitch','pitch',-24,24)+sl('Yaw','yaw',-45,45)+sl('Head tilt','tilt',-25,25))+b('Save preset','save')+b('Recall preset','recall')+b('Reset view','reset')+b('Resume','resume',1)
  }
- $('card').innerHTML=content;$('card').scrollTop=0;refresh()
+ $('card').dataset.page=p; $('card').innerHTML=content;$('card').scrollTop=0;refresh()
  $('modal').classList.toggle('view',p==='view')
+ $('modal').classList.toggle('picker',p==='choose')
  if(s&&p==='view')draw()
 }
 $('card').oninput=e=>{
@@ -208,8 +249,9 @@ function back(){
  if(page==='choose'){const key=picker.key;picker=null;resume();focus=$(key);focus.focus();return}
  if(state==='end')home();else if(backTo==='fly'&&page!=='pause')dialog('pause');else resume()}
 $('card').onclick=e=>{
- if(page==='choose'&&e.target.hasAttribute('data-choice')){
-  pr[picker.field]=picker.rows[Number(e.target.dataset.choice)][0];syncMissionAircraft();back();return
+ const choice=e.target.closest('[data-choice]')
+ if(page==='choose'&&choice){
+  pr[picker.field]=picker.rows[Number(choice.dataset.choice)][0];syncMissionAircraft();back();return
  }
  let a=e.target.dataset.do;if(!a)return
  if(a==='back')back()
@@ -249,6 +291,7 @@ addEventListener('keydown',e=>{
  if(state==='menu'||state==='modal'||state==='end'){
  if(page==='choose'&&['ArrowUp','ArrowDown'].includes(e.code)){e.preventDefault();focus=document.activeElement;navigate(e.code==='ArrowUp'?'prev':'next');return}
  if(e.code==='Escape'&&state!=='menu')back();return}
+ if(s?.preparing&&['Enter','Space','KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))enterSwissFlight()
  e.preventDefault();keys[e.code]=true
  if(!e.repeat&&binds[e.code])act(binds[e.code])})
 addEventListener('keyup',e=>keys[e.code]=false)
@@ -294,7 +337,8 @@ function draw(){
  if(!view.gpu&&!pr.quality)q=Math.min(q,Math.sqrt(525000/(innerWidth*innerHeight)))
  const actors=[s.a,...(s.bogeys||[s.b]),...(s.escort?[s.escort]:[])],originalAirframes=new Set(actors.filter(p=>flightModels.hasAirframe(p.modelId)).map(p=>p.modelId))
  const originalStores=new Set((s.cfg.loadout||[]).filter(item=>item.store&&flightModels.hasStore(item.store.id)).map(item=>item.store.id))
- let v=view.render(s,g,{...pr,...profile(),originalAirframes,originalStores,originalCockpit:flightModels.hasCockpit(s.a.modelId)},innerWidth,innerHeight,q)
+ let v=view.render(s,g,{...pr,...profile(),originalAirframes,originalStores,originalCockpit:false},innerWidth,innerHeight,q)
+ if(s.preparing)return
  flightModels.render(s,g,v,innerWidth,innerHeight)
  hud(s,g,pr,v,Math.round(fps),state==='replay'?Math.max(1,Math.round(history.at(-1)[0].time-s.time))+' S':null,touch)
  $('lock').classList.toggle('on',s.a.lock);$('lock').textContent=s.a.lock?'UNLOCK':'LOCK'
@@ -328,11 +372,14 @@ function loop(t){
  if(state==='menu')$('padState').textContent=player?'CONTROLLER CONNECTED':'SOLO'
  for(let e of p.events)active?act(e):navigate(e)
  if(state==='fly'){
- if(s.runway&&!s.runwayReady&&t<s.waitUntil){
-   s.tip('LOADING   /   '+s.runway.id,.25)
+ if(s.preparing){
+   // Drive the streaming queues before starting the clock. Skip expensive
+   // draws under the loading screen, especially on integrated GPUs.
    draw()
-   if(s.runwayReady||now()>=s.waitUntil)s.tip('LAUNCH   /   '+s.mission.title.toUpperCase(),2.4)
-   return
+   const ready=swiss.detailReady&&(!s.runway||s.runwayReady)
+   if(!ready&&t<s.waitUntil&&!p.pitch&&!p.roll)return
+   enterSwissFlight()
+   dt=0
  }
  let u={roll:clamp((left.x||0)+(p.roll||0)+down('KeyD')-down('KeyA')+down('ArrowRight')-down('ArrowLeft')),
  pitch:clamp((left.y||0)+(p.pitch||0)+down('KeyS')-down('KeyW')+down('ArrowDown')-down('ArrowUp'))*(pr.invert?-1:1),

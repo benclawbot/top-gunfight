@@ -1,6 +1,8 @@
+import { exhaust } from './exhaust.js'
+import { skyProbe, prepareJet } from './lighting.js'
 import * as THREE from 'three'
 import { AIRFRAMES, STORES } from './missions.js'
-import { alignedModel, loadOriginalModel } from './models.js'
+import { alignedModel, gearState, loadOriginalModel } from './models.js'
 import { forward, lineVisible } from './sim.js'
 
 const AIRCRAFT_LENGTH = 22
@@ -11,26 +13,23 @@ function copyPose(instance, template, plane) {
   instance.visible = true
 }
 
-function gearState(model, down) {
-  model.traverse(node => {
-    if (/landing.*off/i.test(node.name)) node.visible = !down
-    else if (/landing.*on/i.test(node.name)) node.visible = down
-  })
-}
-
 export class FlightModels {
   constructor(parent) {
     this.parent = parent
     this.renderer = null
     this.scene = new THREE.Scene()
     this.camera = new THREE.PerspectiveCamera(70, 1, .08, 50000)
-    this.scene.add(new THREE.HemisphereLight(0xbbe5ff, 0x33404a, 2.3))
-    const sun = new THREE.DirectionalLight(0xfff0d9, 3.5)
-    sun.position.set(-8000, 12000, -5000)
-    this.scene.add(sun)
-    const fill = new THREE.DirectionalLight(0x5dc7ff, 1.35)
+    this.scene.environment = skyProbe()
+    this.rig = new THREE.Group()
+    this.scene.add(this.rig)
+    this.rig.add(new THREE.HemisphereLight(0xc5dcff, 0x465977, .84))
+    const sun = new THREE.DirectionalLight(0xffe3ba, 3.2)
+    sun.position.set(754, 592, -283)
+    this.rig.add(sun)
+    const fill = new THREE.DirectionalLight(0xb1d4ff, .62)
     fill.position.set(7000, 2000, 7000)
-    this.scene.add(fill)
+    this.rig.add(fill)
+    this.plume = exhaust(this.scene)
     this.airframes = new Map()
     this.stores = new Map()
     this.pending = new Set()
@@ -51,7 +50,7 @@ export class FlightModels {
       this.renderer.setClearColor(0x000000, 0)
       this.renderer.outputColorSpace = THREE.SRGBColorSpace
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping
-      this.renderer.toneMappingExposure = 1.13
+      this.renderer.toneMappingExposure = .96
       this.parent.append(canvas)
       canvas.addEventListener('webglcontextlost', event => {
         event.preventDefault()
@@ -74,8 +73,8 @@ export class FlightModels {
     this.pending.add(id)
     loadOriginalModel(airframe.asset).then(gltf => {
       const model = alignedModel(gltf, airframe.asset, AIRCRAFT_LENGTH)
-      const cockpit = alignedModel(gltf, airframe.asset, AIRCRAFT_LENGTH, true)
-      this.airframes.set(id, { template: model.group, cockpit: cockpit?.group || null })
+      prepareJet(model.group)
+      this.airframes.set(id, { template: model.group })
     }).catch(error => {
       this.errors.set(id, error)
       console.error(`Could not load supplied aircraft model ${id}`, error)
@@ -83,7 +82,6 @@ export class FlightModels {
   }
 
   hasAirframe(id) { return this.airframes.has(id) }
-  hasCockpit(id) { return !!this.airframes.get(id)?.cockpit }
   hasStore(id) { return this.stores.has(id) }
 
   ensureStore(storeId) {
@@ -131,13 +129,16 @@ export class FlightModels {
     return object
   }
 
-  setActor(key, plane, visible, cockpit = false) {
+  setActor(key, plane, visible) {
     const model = this.airframes.get(plane.modelId)
-    const template = cockpit ? model?.cockpit : model?.template
+    const template = model?.template
     if (!template) return false
     const object = this.instance(key, template)
     copyPose(object, template, plane)
-    if (!cockpit) gearState(object, !!plane.gear)
+    if (object.userData.gearDown !== !!plane.gear) {
+      object.userData.gearDown = !!plane.gear
+      gearState(object, !!plane.gear, plane.modelId === 'f-15')
+    }
     object.visible = visible
     return true
   }
@@ -195,6 +196,7 @@ export class FlightModels {
       return
     }
     const shared = !!view.sharedRenderer
+    this.rig.visible = !shared
     if (!shared && !this.ensureRenderer()) return
     if (shared) {
       if (this.renderer) this.renderer.domElement.hidden = true
@@ -245,11 +247,9 @@ export class FlightModels {
         this.setActor(key, actor, visible)
       }
     }
+    this.plume(state.a,state.time,external && this.hasAirframe(state.a.modelId))
     this.renderStores(state, actors, external, used)
-    if (!external && !state.a.dead && this.hasCockpit(state.a.modelId)) {
-      used.add('cockpit:player')
-      this.setActor('cockpit:player', state.a, true, true)
-    }
+
 
     if (state.mission?.recovery === 'carrier') {
       const fileName = 'uss_enterprise_cvn-65_aircraft_carrier.glb'

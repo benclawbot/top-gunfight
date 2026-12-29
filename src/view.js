@@ -126,7 +126,7 @@ export async function makeView(parent){
  let land=environment(r,h,ground),jets=[aircraft(r,0),aircraft(r,1)]
  let cabin=new Mesh()
  cabin.grid(40,22,(u,v)=>{
- let x=(u-.5)*2.12,y=(.443-v)*1.193
+ let x=(u-.5)*1.84,y=(.483-v)*1.075
  let d=.64-.24*x*x+.06*(v>.53?1:0)
  return [x*d,y*d,-d]})
  let rims=[cabin.bake(r,1),cabin.bake(r,2)]
@@ -409,9 +409,13 @@ export async function makeView(parent){
  }
  r.finish?.(pr.quality!==1)
  if(!gpu)ctx.putImageData(pix,0,0)
- const cockpit=(u,v)=>{let x=(u-.5)*2.12,y=(.443-v)*1.193,d=.64-.24*x*x+(v>.53?.06:0)
+ const cockpit=(u,v)=>{let x=(u-.5)*1.84,y=(.483-v)*1.075,d=.64-.24*x*x+(v>.53?.06:0)
  return project(vec(x*d,y*d,-d).applyMatrix4(eye))}
  return {project,cam,rot,external,cockpit,usesPanelAtlas:!external&&!pr.originalCockpit,haze,front,ground,renderer:gpu?"WebGL":"Software"}
  }
- return {render,ground,get canvas(){return canvas},get gpu(){return gpu}}
+ function panelTexture(type){
+  const {p,w,h}=textures[1+type]
+  return {data:new Uint8Array(buf,p,w*h*4).slice(),w,h}
+ }
+ return {render,ground,panelTexture,get canvas(){return canvas},get gpu(){return gpu}}
 }

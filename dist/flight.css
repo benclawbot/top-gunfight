@@ -1,0 +1,136 @@
+/* Flight deck */
+:root{--gold:#ffba53;--ink:#080f16;--line:#b9d4e03d;--pad:5vw;--cyan:#ffbe60;--red:#ffb444}
+#menu{background:#091521}
+#vista{position:absolute;inset:0;background:linear-gradient(0deg,#050d15 0%,#07111bed 13%,#09162170 30%,transparent 50%),linear-gradient(90deg,#03111fd6,#081a2e77 24%,transparent 63%),linear-gradient(180deg,#0611208c,transparent 22%),url(alpine-dawn.webp) center center/cover}
+#hangar{position:absolute;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:max(4.5vh,env(safe-area-inset-top)) var(--pad) max(5.5vh,env(safe-area-inset-bottom))}
+header,.tools,.brand,.tools button,.line,.sortie,.identity button,.kicker,#fly{display:flex;align-items:center}
+header{justify-content:space-between;z-index:1}
+.brand{font:italic clamp(21px,2.28vw,44px)/1 Fly;letter-spacing:.015em;gap:.44em;text-shadow:0 2px 12px #060e19a6}
+.brand svg{width:2.4em}
+.tools{gap:clamp(10px,1.8vw,38px)}
+.tools button{height:44px;gap:9px;font:17px Fly;letter-spacing:.05em;text-transform:uppercase;padding:0 4px;text-shadow:0 1px 6px #0d1729}
+.tools button:hover,.tools button:focus-visible{outline:none;color:var(--gold);background:#0b1b2b66}
+.tools svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 3px #0006)}
+#sound[aria-pressed=true] .mute,#sound[aria-pressed=false] .waves{display:none}
+.exhibit{position:relative;min-height:0;display:flex;align-items:center}
+#showcase{position:absolute;top:0;bottom:0;left:27%;right:-4%;cursor:grab}
+#showcase:active{cursor:grabbing}
+#showcase canvas{opacity:0;transition:opacity .42s}
+#showcase canvas.ready{opacity:1}
+#modelStatus{position:absolute;right:0;bottom:5%;font:13px Fly;letter-spacing:.15em;color:#fff;text-transform:uppercase;text-shadow:0 1px 4px #08101a}
+.identity{position:relative;z-index:1;text-transform:uppercase;text-shadow:0 3px 24px #04101955;pointer-events:none}
+.kicker{gap:.9em;font:clamp(14px,1.1vw,21px) Fly;color:var(--gold);letter-spacing:.19em}
+.kicker b{font-weight:400}
+.kicker i,.line strong:before{display:inline-block;width:27px;height:12px;transform:skew(-28deg);background:repeating-linear-gradient(to right,var(--gold) 0px 5px,transparent 5px 9px)}
+.identity h1{font:italic clamp(56px,min(9vw,15vh),200px)/.99 Fly;letter-spacing:-.025em;margin:.09em 0 0 -.055em;color:#fbfbf9}
+.identity h2{font:clamp(21px,min(2.9vw,5vh),64px)/1 Fly;letter-spacing:.13em;margin:.18em 0 0 .02em}
+.specs{white-space:pre;font:clamp(13px,1.15vw,22px) Bar;letter-spacing:.09em;margin-top:1.15em;color:#dae3eb}
+#air{pointer-events:auto;margin-top:clamp(16px,3.5vh,52px);background:#09152275;border:1px solid #cedde392;min-height:44px;padding:0 18px;gap:24px;backdrop-filter:blur(10px)}
+#air b{font:16px Fly;letter-spacing:.085em;text-transform:uppercase}
+#air span,#air small{display:none}
+#air:hover,#air:focus-visible{background:#ffffff24;border-color:var(--gold);outline:0;color:var(--gold)}
+#air i,.sortie button:not(.hot):after{width:8px;height:8px;transform:translateY(-2px) rotate(45deg);border:solid var(--gold);border-width:0 2px 2px 0}
+.line{gap:1em;letter-spacing:.16em;font:14px Fly;text-transform:uppercase;margin-bottom:16px}
+.line strong{font:17px Fly;letter-spacing:.16em}.line i{height:1px;background:var(--line);flex:1}
+#padState,#load{color:#bdcbd6;letter-spacing:.13em}
+#load{display:flex;align-items:center;gap:10px}
+#load:before{content:'';width:6px;height:6px;background:var(--gold);border-radius:100%}
+#load.ready:before{background:#8bf4cc;box-shadow:0 0 9px #6bf3c2a6}
+.sortie{align-items:stretch;border:1px solid var(--line);background:linear-gradient(125deg,#192733e6,#0d1925db);backdrop-filter:blur(14px)}
+.sortie button{flex:1;min-width:0;position:relative;text-align:left;border-right:1px solid var(--line);padding:clamp(13px,2.5vh,42px) 3.4vw clamp(13px,2.5vh,42px) 2vw}
+.sortie small{display:block;font:clamp(13px,1.05vw,20px) Fly;color:#a7bbc9;text-transform:uppercase;letter-spacing:.16em;margin-bottom:6px}
+.sortie span{display:block;font:clamp(19px,2vw,44px)/1.1 Fly;overflow-wrap:anywhere}
+.sortie button:not(.hot):after{content:'';position:absolute;right:1.8vw;top:50%}
+.sortie button:not(.hot):hover,.sortie button:not(.hot):focus-visible{background:#9bb9d223;outline:none;box-shadow:inset 0 -3px var(--gold)}
+#fly{flex:.72;gap:14px;justify-content:center;background:linear-gradient(110deg,#ffcc73,#ffa72a);color:#10171e;padding:0;font:italic clamp(30px,3vw,65px) Fly;letter-spacing:.05em;text-transform:uppercase;overflow:hidden}
+#fly b{font-weight:400}#fly svg{transform:rotate(38deg);width:.85em;height:.85em}
+#fly:hover,#fly:focus-visible{background:#ffcd7c;box-shadow:inset 0 0 0 3px #ffefd5;outline:none}
+#modal{background:linear-gradient(100deg,#02070ec9,#0716258f);backdrop-filter:blur(14px) saturate(.68)}
+#card{background:linear-gradient(150deg,#172735f7,#0b141ef7 70%);border:1px solid var(--line);border-top:2px solid var(--gold);padding:clamp(16px,2.4vw,38px);scrollbar-color:#8999a7 #101924;scrollbar-width:thin;box-shadow:0 25px 80px #0006}
+#card h1{font:italic 38px/1.04 Fly;margin-bottom:20px}
+#card h2{font:15px Fly;letter-spacing:.13em;text-transform:uppercase;margin:22px 0 10px;color:var(--gold)}
+#card button{color:#f5f8f8;background:#abcee40e;border:1px solid #b1c4d124;padding:12px 16px}
+#card button:hover,#card button:focus-visible{background:#93bbd426;outline:1px solid var(--gold)}
+#card button[aria-pressed=true],#card button.hot{color:var(--ink);background:var(--gold);box-shadow:none}
+#card button.hot:hover{background:#ffd089}
+#card button[aria-pressed=true]:after{color:var(--ink)}
+#card button[data-do=back]:not(.hot){text-align:center;color:#c5d4df;background:none;border:0;text-transform:uppercase;font:16px Fly;letter-spacing:.13em}
+#card p{color:#d2dee9}
+#card select{background-color:#213340;border-color:#92abbb55;max-width:66%}
+#card label{padding:10px 0}
+#card[data-page=choose] button{margin-top:4px}
+#card[data-page=mission] h1{margin-bottom:10px}
+#bar{gap:1px;top:max(18px,env(safe-area-inset-top));left:max(20px,env(safe-area-inset-left))}
+#bar button{border:0;border-radius:0;padding:0 13px;font:14px Fly;letter-spacing:.09em;background:#07151fad;backdrop-filter:blur(8px)}
+#bar button.on{box-shadow:inset 0 -2px var(--gold);color:var(--gold);background:#07151fd6}
+#bar button:hover{background:#0c2438;color:var(--gold)}
+#touch button{border-radius:12px;font-size:15px;background:#07121caa}
+#touch #gun{background:#843820c9;border-color:var(--gold)}
+#world>.switzerland-credit{border:none;background:#07151f88;top:60px;left:20px}
+@media(max-width:950px){.tools button{font-size:15px}.specs{font-size:12px}.line{margin-bottom:10px}.sortie button{padding-right:4vw}.sortie span{font-size:18px}.identity h1{font-size:8.6vw}.brand{font-size:22px}}
+@media(max-aspect-ratio:1/1){
+ #hangar{padding-top:max(2vh,env(safe-area-inset-top));padding-bottom:max(3vh,env(safe-area-inset-bottom))}
+ #vista{background-position:60% center;background-image:linear-gradient(0deg,#040c15 2%,#051323c7 29%,transparent 68%,#06112299),url(alpine-dawn.webp)}
+ .exhibit{align-items:flex-end;padding-bottom:3.5vh}
+ #showcase{left:-3vw;right:-3vw;top:0;bottom:30%}
+ #modelStatus{top:64%;bottom:auto;font-size:11px;pointer-events:none}
+ .identity{width:100%}.identity h1{font-size:min(14vw,8vh)}.identity h2{font-size:min(5.3vw,3.2vh)}
+ .kicker{font-size:12px}.kicker i{height:9px}
+ #air{position:absolute;right:0;bottom:0;gap:14px;padding:0 12px;min-height:42px}#air b{font-size:14px}
+ .specs{display:none}
+ .sortie{display:grid;grid-template-columns:1fr 1fr}
+ .sortie button{padding:12px 28px 12px 14px;border-bottom:1px solid var(--line)}
+ .sortie button:not(.hot):after{right:14px}
+ .sortie small{font-size:12px;margin-bottom:4px}
+ .sortie span{font-size:clamp(17px,4vw,24px)}
+ .line{font-size:12px}.line strong{font-size:14px}
+ #card{padding:18px}#card h1{font-size:30px}
+}
+@media(max-width:690px),(max-height:520px){
+ .tools button span{display:none}.tools{gap:8px}.tools button{width:33px;padding:5px}
+ .brand{font-size:18px}.brand svg{width:38px}
+ #bar{left:7px;top:8px;gap:1px}#bar button{font-size:13px;padding:0 7px;min-width:32px;height:34px}
+ #world>.switzerland-credit{top:44px;left:7px;padding:2px 4px;font-size:10px}
+}
+@media(max-height:540px) and (min-aspect-ratio:1/1){
+ #hangar{padding:1vh 4vw 3vh}.line,.specs{display:none}.identity h1{font-size:min(12vh,9vw)}.identity h2{font-size:4vh}
+ .kicker{font-size:12px}#air{min-height:34px;margin-top:14px;padding:0 12px}#air b{font-size:13px}
+ .sortie button{padding:9px 4vw 9px 1.5vw}.sortie small{font-size:11px;margin-bottom:3px}.sortie span{font-size:16px}
+}
+@media(max-width:365px){.tools{gap:2px}.brand{font-size:16px}#air{padding:0 9px;gap:9px}#air b{font-size:12px}}
+@media(prefers-reduced-motion:no-preference){
+ #card:not([data-page=view]){animation:enter-menu .18s ease-out}
+ @keyframes enter-menu{from{opacity:.4;transform:translateY(7px)}}
+}
+
+/* Mission briefing and role labels */
+#card button[data-choice]{gap:10px;justify-content:flex-start}
+#card button[data-choice] small{margin-left:auto;text-align:right;text-transform:uppercase;font:13px Fly;letter-spacing:.095em;color:#b3c8d5;max-width:41%}
+#card button[aria-pressed=true] small{color:#493217}
+#card button[aria-pressed=true]:not(:has(small)):after{margin-left:auto}
+#card[data-page=mission]{width:min(620px,100%)}
+#card[data-page=mission] label{padding:7px 0}
+#card[data-page=mission] h2{margin:16px 0 7px;font-size:14px}
+.operation,.base{letter-spacing:.16em;font:14px Fly;text-transform:uppercase}
+.operation{color:var(--gold);margin-bottom:7px}
+.base{display:flex;justify-content:space-between;gap:12px;margin-top:14px;color:#b1c3d1}
+.base span:last-child{text-align:right}
+.base b{display:block;letter-spacing:.02em;font:19px Fly;margin-top:4px;color:white;text-transform:none}
+.stores{display:grid;grid-template-columns:1fr 1fr;gap:2px;margin:0 0 16px;padding:0}
+.stores li{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;background:#c2dfef0f;font:16px Fly;text-transform:capitalize}
+.stores b{color:var(--gold);white-space:nowrap;padding-left:6px;font-weight:400}
+@media(max-width:450px){
+ #card button[data-choice]{font-size:17px;padding:10px}
+ #card button[data-choice] small{font-size:11px}
+ #card[data-page=mission] h1{font-size:28px}
+ .stores li{padding:7px;font-size:14px}
+ .base b{font-size:16px}
+}
+
+#approach{position:absolute;inset:0;display:grid;place-items:center;z-index:4;background:linear-gradient(0deg,#050c16d9,#07131f52),url(alpine-dawn.webp) center/cover;text-align:center}
+#approach div{padding:22px;text-shadow:0 2px 8px #0b0f15}
+#approach small{color:var(--gold);font:16px Fly;letter-spacing:.16em;text-transform:uppercase}
+#approach h2{font:italic clamp(32px,6vw,110px) Fly;text-transform:uppercase;margin:8px auto 16px}
+#approach span{display:block;color:#e4edf4}
+#skipTiles{display:block;margin:34px auto 0;padding:13px 32px;font:18px Fly;letter-spacing:.1em;text-transform:uppercase;border:1px solid #fff9;background:#07151f90}
+#skipTiles:hover,#skipTiles:focus-visible{color:var(--gold);border-color:var(--gold)}
