@@ -1,3 +1,5 @@
+import {createSwissStreaming} from './swiss-streaming.js'
+import {swissImageryProfile,configureAerialTexture} from './swiss-imagery-quality.js'
 import { groundPhotos } from './swiss-imagery.js'
 import { dressScenery } from './swiss-scenery.js'
 import { alpineCockpit } from './alpine-cockpit.js'
@@ -7,7 +9,7 @@ import * as THREE from 'three'
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js'
 import { TilesRenderer } from '3d-tiles-renderer/three'
 import {
-  TilesFadePlugin, GLTFExtensionsPlugin, ImageOverlayPlugin, QuantizedMeshPlugin,
+  GLTFExtensionsPlugin, ImageOverlayPlugin, QuantizedMeshPlugin,
   ReorientationPlugin, UnloadTilesPlugin, XYZTilesOverlay,
 } from '3d-tiles-renderer/three/plugins'
 import { SWISS_AIRFIELDS, SWISS_ORIGIN, swissLocal } from './switzerland.js'
@@ -47,6 +49,8 @@ class SwissTerrainPlugin extends QuantizedMeshPlugin {
 // The WMTS provider rejects tiles outside Switzerland. Keep the terrain
 // drawable while imagery is unavailable or outside the coverage area.
 class SwissImagery extends XYZTilesOverlay {
+  constructor(options,profile){super(options);this.profile=profile}
+  async getTexture(...args){return configureAerialTexture(await super.getTexture(...args),this.profile)}
   async fetch(url, options = {}) {
     const [z,x,y] = url.split('/').slice(-3).map(v=>parseInt(v,10))
     const n = 2 ** z
@@ -98,8 +102,11 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
   renderer.toneMappingExposure = .86
   renderer.setClearColor(0x3288cf, 1)
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5))
+  const device = matchMedia('(max-width: 700px), (pointer: coarse)').matches ? 'mobile' : 'desktop'
+  const streaming = createSwissStreaming({mobile:device === 'mobile'})
   const status = document.createElement('div')
   const activate = () => {
+    streaming.setActive(true)
     status.hidden = false
     if (canvas.parentElement !== parent) parent.append(canvas)
     canvas.className = 'switzerland-world-layer'
@@ -107,6 +114,7 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
     canvas.hidden = false
   }
   const deactivate = () => {
+    streaming.setActive(false)
     photos.pause()
     status.hidden = true
     if (previewHost && canvas.parentElement !== previewHost) previewHost.append(canvas)
@@ -134,7 +142,6 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
   const fill = new THREE.DirectionalLight(0xa1caff, .42)
   fill.position.set(37000, 10000, -28000)
   scene.add(fill)
-  const device = matchMedia('(max-width: 700px), (pointer: coarse)').matches ? 'mobile' : 'desktop'
   const updatePanel = alpineCockpit(scene,sourceView)
 
   const camera = new THREE.PerspectiveCamera(82, 1, .08, 250000)
@@ -147,21 +154,19 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
   let terrainModels = 0, terrainFailed = false
 
   const terrain = new TilesRenderer(TERRAIN_URL)
-  // The three tile sets and the image overlay share one LRU. Leave room
-  // for orthophotos, buildings and vegetation together during a low pass.
-  Object.assign(terrain.lruCache, {
-    minSize: 250, maxSize: 1900, minBytesSize: 96 * 2**20,
-    maxBytesSize: (device==='mobile'?174:304) * 2**20,
-  })
+  streaming.bindTiles(terrain,'terrain')
   terrain.maxDepth = 17
   terrain.fetchOptions = { ...terrain.fetchOptions, mode: 'cors', cache: 'force-cache' }
   terrain.registerPlugin(new SwissTerrainPlugin({ useRecommendedSettings: false, generateNormals: true, smoothSkirtNormals: true }))
   addReorientation(terrain)
+  const imageryProfile=swissImageryProfile(device==='mobile',renderer.capabilities.getMaxAnisotropy())
   const imagery = new SwissImagery({
-    url: SWISSIMAGE_URL, projection: 'EPSG:3857', levels: 19, tileDimension: 256,
+    url: SWISSIMAGE_URL, projection: 'EPSG:3857', levels: imageryProfile.levels, tileDimension: 256,
     attribution: '© swisstopo',
-  })
-  terrain.registerPlugin(new ImageOverlayPlugin({ renderer, overlays: [imagery], resolution: 256 }))
+  },imageryProfile)
+  const imageOverlay=new ImageOverlayPlugin({renderer,overlays:[imagery],resolution:imageryProfile.resolution})
+  terrain.registerPlugin(imageOverlay)
+  streaming.bindImagery(imagery,imageOverlay)
   scene.add(terrain.group)
   const photos=groundPhotos(terrain,SWISSIMAGE_URL,device==='mobile')
   terrain.addEventListener('load-model', e => { atmosphere.shadeModel(e.scene); terrainModels++; terrainFailed = false; groundCache.clear() })
@@ -170,18 +175,19 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
 
 
   let buildings = null, vegetation = null
+  const draco = new DRACOLoader()
+  draco.setDecoderPath('draco/')
+  draco.setDecoderConfig({type:'wasm'})
+  draco.setWorkerLimit(streaming.dracoWorkers)
+  draco.preload()
   const loadGltfTiles = (url, errorTarget, maxDepth) => {
     const tiles = new TilesRenderer(url)
     tiles.errorTarget = errorTarget
     tiles.maxDepth = maxDepth
     tiles.fetchOptions = { ...tiles.fetchOptions, mode: 'cors', cache: 'force-cache' }
-    const draco = new DRACOLoader()
-    draco.setDecoderPath('draco/')
-    draco.setDecoderConfig({ type: 'wasm' })
-    draco.preload()
-    tiles.registerPlugin(new GLTFExtensionsPlugin({ dracoLoader: draco }))
+    tiles.registerPlugin(new GLTFExtensionsPlugin({dracoLoader:draco,autoDispose:false}))
     dressScenery(tiles,url===VEGETATION_URL)
-    tiles.registerPlugin(new TilesFadePlugin({fadeDuration:url===VEGETATION_URL?1250:800,fadeRootTiles:true,maximumFadeOutTiles:128}))
+    streaming.bindTiles(tiles,'detail',url===VEGETATION_URL?1250:800)
     addReorientation(tiles)
     scene.add(tiles.group)
     return tiles
@@ -239,6 +245,7 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
     tiles.update()
   }
   const render = (state, gaze, prefs, width, height, quality = 1) => {
+    streaming.beginFrame()
     const ratio = Math.min((devicePixelRatio || 1) * quality, device === 'mobile' ? 1.1 : 1.65)
     if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio)
     if (canvas.width !== Math.floor(width*ratio) || canvas.height !== Math.floor(height*ratio)) renderer.setSize(width, height, false)
@@ -315,6 +322,7 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
   terrain.addEventListener('load-error', updateStatus)
   return {
     render, ground, resize, scene, camera, renderer, activate, deactivate,
+    get streamingStats(){return streaming.status()},
     get canvas() { return canvas },
     get gpu() { return true },
     get detailReady() {
@@ -332,6 +340,6 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
     },
     get terrainReady() { return terrainModels > 0 },
     get terrainFailed() { return terrainFailed },
-    dispose() { atmosphere.dispose(); photos.dispose(); terrain.dispose(); buildings?.dispose(); vegetation?.dispose(); if (!sharedRenderer) renderer.dispose(); status.remove(); if (previewHost || borrowsSourceCanvas) deactivate(); else canvas.remove() },
+    dispose() { streaming.setActive(false); atmosphere.dispose(); photos.dispose(); terrain.dispose(); buildings?.dispose(); vegetation?.dispose(); draco.dispose(); if (!sharedRenderer) renderer.dispose(); status.remove(); if (previewHost || borrowsSourceCanvas) deactivate(); else canvas.remove() },
   }
 }

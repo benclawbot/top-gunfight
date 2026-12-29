@@ -45,6 +45,14 @@ The menu and simulator share `src/setup.js`. The catalog in `src/missions.js` an
 
 The hosted Site includes the supplied models. The GitHub checkout keeps the manifest and excludes the large model chunks. To reproduce all aircraft visuals, run `node scripts/pack-models.mjs /path/to/original-glbs` with the ten supplied files before building. Without the pack, the island uses built-in models, Swiss aircraft visuals are incomplete and the optional model integrity test skips.
 
+## V24 — Stable scenery delivery, higher-resolution backdrop
+
+This pass retains the published V23 building/facade materials, foliage, cockpit, sky/exposure and rolling ground-photo overlay. The base imagery now uses a 512 × 512 compositor on desktop (previously 256 × 256) and allows source zoom levels up to 20. Desktop/mobiles use device-clamped anisotropic filtering and mipmaps; mobile retains the 256 × 256 budget. A sample of the actual [SWISSIMAGE](https://www.swisstopo.admin.ch/en/orthoimage-swissimage-10) provider confirmed imagery is available at levels 19 and 20.
+
+Terrain, aerial imagery and decorative tiles now have dedicated lanes and per-frame hierarchy/parse/composite dispatch limits. One shared Draco decoder and tile cache serve the Swiss view. Display-cadence feedback staggers only background detail work without reducing the quality targets. V23's fade durations are retained, while concurrent fade-outs are bounded. See [Swiss visual streaming controls](docs/swiss-visual-streaming.md).
+
+Synthetic CPU queue-burst p95 work decreased from approximately 42–45ms to 10–11ms in an ABAB controlled test; this also deliberately increased total drain time. It is not proof of faster full-world startup, real gameplay FPS or native GPU upload performance. The original map data, terrain geometry and gameplay remain unchanged.
+
 ## V22 — Lake Geneva shoreline continuity
 
 The Swiss terrain imagery can have mismatched tile colors where Lake Geneva crosses the national border. V22 uses one world-registered, antialiased shoreline mask built from the full cross-border lake outline, instead of letting the imagery tile colors and coarse terrain shading determine deep-water color. A continuous blue-green surface, small animated ripples, sky tint and the existing cloud shadows apply on both sides. The narrow shoreline blends into the original imagery; outside the lake the terrain material is unchanged. This is a visual-only correction: no terrain geometry, collision data, or gameplay changes. The source is [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright), relation [332617](https://www.openstreetmap.org/relation/332617), ODbL 1.0; see [data and regeneration notes](docs/leman-mask-license.md).

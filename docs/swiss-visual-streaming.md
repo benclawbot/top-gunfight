@@ -1,0 +1,14 @@
+# Swiss scenery: visual streaming controls
+
+Version 0.5.5 of the retained 3D Tiles renderer shares global download, parse, hierarchy expansion, texture composition and cache instances by default. Its imagery plugin holds new terrain geometry pending texture completion, preventing an untextured child from replacing its parent. This protection is retained.
+
+This pass makes the queues/cache local to one Swiss view. Terrain and detail geometry have separate priority lanes; photography has its own per-origin queue. Existing 3D Tiles error and camera-frustum dependency behavior is retained. Start new parse/compositor work at most once per queue per presentation frame. Pause deferrable work when this visual map is inactive. At slow display cadence, new decoration decode and hierarchy work is staggered; terrain/imagery work continues. More memory headroom prevents eviction of useful existing tile LOD parents when new photography arrives: 112–304 MiB desktop / 56–174 MiB mobile in the renderer's shared resource tracker. This is a **soft residency target**, not a measured total GPU-memory cap. No geometric target error or image resolution is changed by the scheduler. Separately, the base imagery compositor now requests 512px on desktop and preserves the rolling V23 photo overlay.
+
+The existing V23 building and tree fades (800/1250ms) are preserved using the native opaque depth-preserving screen-space dither plugin, now with a cap of 24 desktop/12 mobile simultaneous fade-outs. The standalone default controller fade is 240/210ms. Terrain itself is not faded: its native parent/child replacement ensures an opaque surface while waiting on imagery. Terrain and imagery custom shaders do not pass through the detail fade wrapper. A shared Draco loader uses 2/1 worker slots.
+
+## Checks
+- `node --test tests/swiss-streaming.test.js`: tests native queue launch count, concurrency, priorities, canceled work, slow-frame recovery, cache separation and the real fade plugin's 240ms timing, prior shader hook, opaque depth state.
+- `node scripts/benchmark-swiss-queue.mjs`: repeatable **synthetic** CPU dispatch case, equally weighted 100 hierarchy, 100 parse and 100 overlay CPU jobs (1ms/job); compares unbounded-by-frame library defaults with staged dispatch. Lower callback spikes are traded for a longer total synthetic drain. Run on target hardware to determine suitable budgets for actual data.
+
+## Limitation
+Queued work is staggered, not a time guarantee about native WASM decoding, asynchronous texture completion, GPU uploads, or network provider latency. Visible texture and mesh quality targets remain the user's chosen settings. Actual streamed Swiss images, sustained frame rate and total video memory must be measured in browser on target hardware. No additional map data, gameplay or navigation behavior is added.
