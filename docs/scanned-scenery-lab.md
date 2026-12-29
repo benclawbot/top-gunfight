@@ -1,7 +1,9 @@
-# Scanned scenery experiment
-Experimental, opt-in visual branch based on V29. Open the locally built game
-with the `?scenery=scan` URL parameter to enable the optional Swiss scenery
-material atlas. The default view remains the original shader. This is not a
+# Swiss surface detail (V30)
+A visual addition to the V29 Swiss renderer. The game enables the Swiss
+scenery material atlas by default on both device profiles. Add
+`?scenery=baseline` (or `&scenery=baseline` after another parameter) to
+select the unmodified V29 shaders without downloading the atlas. The old
+`?scenery=scan` experimental link continues to select the scans. This is not a
 Mote WebGPU renderer integration; it borrows the concept of retaining coarse
 appearance and introducing finer detail only when projected pixels resolve it.
 No changes to terrain geometry, geographic imagery, visibility/game mechanics

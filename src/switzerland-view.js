@@ -1,4 +1,4 @@
-import {createScannedScenery} from './scanned-scenery.js'
+import {createScannedScenery,useScannedScenery} from './scanned-scenery.js'
 import {sceneryLayerSettled,visualBusy} from './scenery-readiness.js'
 import {createSwissStreaming} from './swiss-streaming.js'
 import {swissImageryProfile,configureAerialTexture} from './swiss-imagery-quality.js'
@@ -175,7 +175,7 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
   terrain.registerPlugin(imageOverlay)
   streaming.bindImagery(imagery,imageOverlay)
   scene.add(terrain.group)
-  const scanned=new URLSearchParams(globalThis.location?.search).get('scenery')==='scan'?createScannedScenery():null
+  const scanned=useScannedScenery(globalThis.location?.search)?createScannedScenery():null
   const photos=groundPhotos(terrain,SWISSIMAGE_URL,device==='mobile',scanned)
   terrain.addEventListener('load-model', e => { atmosphere.shadeModel(e.scene); terrainModels++; terrainFailed = false; groundCache.clear() })
   terrain.addEventListener('dispose-model', () => groundCache.clear())

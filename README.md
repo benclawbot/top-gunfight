@@ -10,6 +10,12 @@ The mission catalog includes **20 Swiss sorties** across 18 named airfields, wit
 
 All aircraft still have adjustable cockpit and chase views with separate zoom levels, plus the existing cannon, missile, flare, head-tracking and throttle controls.
 
+## V30 · Swiss surface detail
+
+Nearby Swiss terrain now retains its aerial-image colour while scanned gravel and rock add fine grain. Rendered buildings use scanned plaster and roof tile over their existing wall, window and roof shapes. These materials are on by default on desktop and mobile, fade out as their detail becomes too small to see, and fall back to the original appearance if the texture pack cannot load. This pass adds no terrain relief or buildings and does not change vegetation or the island renderer. On a high-altitude view the two versions may look identical.
+
+Compare the **same Swiss view** using the [normal version](https://top-gunfight.benclawbot.chatgpt.site/?v=30) and the [original surface shading](https://top-gunfight.benclawbot.chatgpt.site/?v=30&scenery=baseline). The source of the four CC0 scans and their GPU footprint are documented in [Swiss surface detail](docs/scanned-scenery-lab.md).
+
 ## V23 · Flight deck
 
 Drag the aircraft to inspect it from any angle. Double-click to restore the starting angle. The Alpine dawn background is original generated artwork. The jet in front of it is the live 3D model. The preview uses a reflection probe, warm light and self-shadowing. The flight renderer adapts the materials to daylight.
@@ -28,7 +34,7 @@ Swiss flights stream scenery at startup for up to fourteen seconds. Choose **Fly
 
 The renderer streams high-resolution Swissimage photography separately from the elevation mesh. At low altitude it requests zoom 17 around the aircraft, with zoom 15 providing a wider view. Higher flights use zoom 16 for the inner area or just zoom 15 at cruising altitude. A smaller mobile cache limits memory. Missing photos fall back to the base terrain imagery.
 
-Buildings use swisstopo geometry. Windows, plaster, glass, slate and terracotta are procedural materials. They approximate local architecture and do not identify the actual façade of each building. Desktop trees and buildings load in a wider field of view and fade in. Streaming can still lag during fast turns or over a slow connection.
+Buildings use swisstopo geometry. Windows and glass use procedural shading; Swiss walls and roofs blend procedural architecture with scanned plaster and tile at close range. They approximate local architecture and do not identify the actual façade of each building. Desktop trees and buildings load in a wider field of view and fade in. Streaming can still lag during fast turns or over a slow connection.
 
 ## Flight setup
 

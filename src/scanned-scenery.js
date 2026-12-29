@@ -1,5 +1,9 @@
 import * as THREE from 'three'
 export const SIZE=512, LAYERS=4
+// Keep the unchanged V29 material as a zero-request A/B and fallback path.
+export function useScannedScenery(search=''){
+ return new URLSearchParams(search).get('scenery')!=='baseline'
+}
 // A single compact, shared local visual-detail atlas (not geographic imagery).
 // Four mipmapped layers: gravel, rock, weathered plaster, terracotta.
 export function createScannedScenery(fetcher=globalThis.fetch){
