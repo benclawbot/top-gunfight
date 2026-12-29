@@ -1,5 +1,6 @@
 // Renderer adapter only. Coordinates, camera matrices, time and quality in; no aircraft or gameplay state.
 import * as THREE from 'three'
+import {makeLemanWater, LEMAN_WATER_GLSL} from './leman-water.js'
 import {SKY_COMMON, GROUND_SHADOW_GLSL, SKY_SUN, getCloudBake, cloudVS, cloudFS, projectCloud, makeSwissWeatherField, makeSwissShadowPage, SwissCloudGrid, NX,NY,NZ,VARIANTS} from './cloud-volume.js'
 
 export function createSwissAtmosphere(scene,renderer,skyUrl='sky.png'){
@@ -30,6 +31,7 @@ export function createSwissAtmosphere(scene,renderer,skyUrl='sky.png'){
   const slots=[],draw=[],weather=makeSwissWeatherField(),shadowPage=makeSwissShadowPage()
   let shadowRevision=0,shadeTex=null
   const origin={value:new THREE.Vector3()},shadowMap={value:null},wrapped=new WeakSet()
+  const lake=makeLemanWater()
   function shadeModel(root){
     root?.traverse?.(obj=>{
       const mats=Array.isArray(obj.material)?obj.material:[obj.material]
@@ -41,13 +43,14 @@ export function createSwissAtmosphere(scene,renderer,skyUrl='sky.png'){
           prev.call(this,shader,renderer)
           if(!shader.vertexShader.includes('#include <project_vertex>')||!shader.fragmentShader.includes('#include <opaque_fragment>'))return
           shader.uniforms.weatherShadowMap=shadowMap;shader.uniforms.weatherPage=origin;
+          Object.assign(shader.uniforms,lake.uniforms);
           shader.vertexShader='varying vec3 cloudGroundWS;\n'+shader.vertexShader.replace('#include <project_vertex>',
             '#include <project_vertex>\n cloudGroundWS=(modelMatrix*vec4(transformed,1.)).xyz;')
-          shader.fragmentShader='varying vec3 cloudGroundWS;\n'+GROUND_SHADOW_GLSL+'\n'+shader.fragmentShader.replace('#include <opaque_fragment>',
-            'outgoingLight*=weatherGroundShade(cloudGroundWS);\n#include <opaque_fragment>')
+          shader.fragmentShader='varying vec3 cloudGroundWS;\n'+GROUND_SHADOW_GLSL+'\n'+LEMAN_WATER_GLSL+'\n'+shader.fragmentShader.replace('#include <opaque_fragment>',
+            'outgoingLight=lemanWaterColor(outgoingLight,cloudGroundWS,cameraPosition);\noutgoingLight*=weatherGroundShade(cloudGroundWS);\n#include <opaque_fragment>')
         }
         // Keep overlay material's own shader key, never alias with unmodified material.
-        m.customProgramCacheKey=()=>baseKey+'|visualCloudFootprintV21';m.needsUpdate=true
+        m.customProgramCacheKey=()=>baseKey+'|visualCloudFootprintV22Leman';m.needsUpdate=true
       }
     })
   }
@@ -66,6 +69,7 @@ export function createSwissAtmosphere(scene,renderer,skyUrl='sky.png'){
     sunDirection:new THREE.Vector3(...SKY_SUN).normalize(),
     update(camera,time=0,quality=1){
       const m=camera.matrixWorld.elements,p=camera.projectionMatrix.elements;let count=0;draw.length=0
+      lake.uniforms.lemanTime.value=time
       const page=shadowPage(camera.position,time)
       if(!shadeTex){shadeTex=new THREE.DataTexture(page.data,page.size,page.size,THREE.RedFormat);
         shadeTex.minFilter=shadeTex.magFilter=THREE.LinearFilter;shadeTex.generateMipmaps=false;shadowMap.value=shadeTex}
@@ -87,7 +91,7 @@ export function createSwissAtmosphere(scene,renderer,skyUrl='sky.png'){
       }
       for(let i=count;i<slots.length;i++)slots[i].visible=false
     },
-    dispose(){scene.remove(sky);sky.geometry.dispose();skyMaterial.dispose();panorama.dispose();shadeTex?.dispose();geo.dispose();texture.dispose();
+    dispose(){scene.remove(sky);sky.geometry.dispose();skyMaterial.dispose();panorama.dispose();shadeTex?.dispose();lake.texture.dispose();geo.dispose();texture.dispose();
       for(const mesh of slots){scene.remove(mesh);mesh.material.dispose()}slots.length=0}
   }
 }

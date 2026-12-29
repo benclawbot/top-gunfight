@@ -267,15 +267,17 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
   }
   const resize = (width, height) => { camera.aspect = width / Math.max(1, height); camera.updateProjectionMatrix() }
   status.className = 'switzerland-credit'
-  status.textContent = '© swisstopo · SWITZERLAND'
-  ;(document.getElementById('terrainAttribution')||parent).append(status)
+  const waterCredit = document.createElement('a')
+  waterCredit.href = 'https://www.openstreetmap.org/copyright'
+  waterCredit.target = '_blank'
+  waterCredit.rel = 'noopener noreferrer'
+  waterCredit.textContent = '© OpenStreetMap contributors'
   const updateStatus = () => {
-    status.textContent = terrainFailed
-      ? '© swisstopo · terrain connection unavailable'
-      : terrainModels
-        ? '© swisstopo'
-        : '© swisstopo · streaming terrain'
+    const note = terrainFailed ? ' · terrain connection unavailable' : terrainModels ? '' : ' · streaming terrain'
+    status.replaceChildren(document.createTextNode('© swisstopo · '), waterCredit, document.createTextNode(note))
   }
+  updateStatus()
+  ;(document.getElementById('terrainAttribution')||parent).append(status)
   terrain.addEventListener('load-model', updateStatus)
   terrain.addEventListener('load-error', updateStatus)
   return {

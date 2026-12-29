@@ -165,3 +165,5 @@ body.flight-touch{--bottom:calc(max(8px,env(safe-area-inset-bottom,0px)) + 35px)
  #flightLedger{min-width:0;flex-direction:row;padding:0}.flight-state{border:0;border-left:1px solid var(--line);font-size:10px;padding:4px}
  .flight-vitals>span{padding:4px 5px}
 }
+
+#terrainAttribution .switzerland-credit a{color:inherit;text-decoration:underline;pointer-events:auto}

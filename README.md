@@ -31,6 +31,12 @@ The menu and simulator share `src/setup.js`. The catalog in `src/missions.js` an
 
 The hosted Site includes the supplied models. The GitHub checkout keeps the manifest and excludes the large model chunks. To reproduce all aircraft visuals, run `node scripts/pack-models.mjs /path/to/original-glbs` with the ten supplied files before building. Without the pack, the island uses built-in models, Swiss aircraft visuals are incomplete and the optional model integrity test skips.
 
+## V22 — Lake Geneva shoreline continuity
+
+The Swiss terrain imagery can have mismatched tile colors where Lake Geneva crosses the national border. V22 uses one world-registered, antialiased shoreline mask built from the full cross-border lake outline, instead of letting the imagery tile colors and coarse terrain shading determine deep-water color. A continuous blue-green surface, small animated ripples, sky tint and the existing cloud shadows apply on both sides. The narrow shoreline blends into the original imagery; outside the lake the terrain material is unchanged. This is a visual-only correction: no terrain geometry, collision data, or gameplay changes. The source is [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright), relation [332617](https://www.openstreetmap.org/relation/332617), ODbL 1.0; see [data and regeneration notes](docs/leman-mask-license.md).
+
+Validation: shoreline and shader tests plus native GLES3 comparison with deliberately mismatched imagery tiles. The rendered comparison confirms identical deep-water pixels across changed source tiles and unchanged land pixels. It is an isolated shader test, not a streamed Swiss gameplay screenshot.
+
 ## V21 — Cohesive atmosphere and cockpit presentation
 
 The island and Swiss map now share the same lit 3D cloud density and optical shader, world-anchored cloud shapes, cirrus and atmospheric color palette. Terrain receives cached cloud-shadow lighting; the Swiss shadow cache follows world coordinates without rebuilding each frame. No artwork from the reference simulator is included. The shared flight status layout keeps the map attribution, controls and readouts separate on narrow screens. Imported cockpits retain their original model geometry and no longer receive the fallback-only decorative instrument atlas.
