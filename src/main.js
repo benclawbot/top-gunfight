@@ -402,7 +402,7 @@ function loop(t){
    const gate=sceneryGate.update(t,{...sample,covered:sample.covered&&(!s.runway||s.runwayReady)})
    const stage=!sample.covered||!sample.terrainSettled?'Preparing terrain and aerial imagery…':
      !sample.detailsSettled?'Preparing visible buildings and vegetation…':
-     !sample.photosSettled?'Finishing nearby photography…':'Preparing the final graphics frame…'
+     !sample.cockpitSettled?'Preparing cockpit artwork…':!sample.photosSettled?'Finishing nearby photography…':'Preparing the final graphics frame…'
    const count=[sample.covered&&sample.terrainSettled,sample.detailsSettled,sample.photosSettled].filter(Boolean).length
    $('sceneryProgress').value=gate.settled?3:Math.min(2,count)
    const delayed=gate.timedOut||gate.elapsed>=60000

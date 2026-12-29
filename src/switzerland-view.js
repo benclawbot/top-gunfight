@@ -360,12 +360,13 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
       const laneIdle=q=>!q.running&&!q.queued
       const detailsSettled=[buildings,vegetation].every(layer=>sceneryLayerSettled(layer)&&!(layer?.getPluginByName('FADE_TILES_PLUGIN')?.fadingTiles||0))&&[stats.detailHierarchy,stats.detailParse,stats.detailNetwork].every(laneIdle)
       const queues=[stats.terrainHierarchy,stats.terrainParse,stats.imageryCompose,stats.terrainNetwork,stats.imageryNetwork].every(laneIdle)
-      const photosSettled=aerial.settled&&queues
+      const cockpitSettled=updatePanel.preparationReady()
+      const photosSettled=aerial.settled&&queues&&cockpitSettled
       const signature=[terrain.visibleTiles.size,buildings?.visibleTiles.size||0,
         vegetation?.visibleTiles.size||0,aerial.resident,aerial.unavailable].join(':')
       return {covered:coverage.covered,terrainSettled,detailsSettled,photosSettled,frameRendered:lastFrameRendered,signature,
         terrainTiles:terrain.visibleTiles.size,detailTiles:(buildings?.visibleTiles.size||0)+(vegetation?.visibleTiles.size||0),
-        terrainBusy:visualBusy(terrain),detailBusy:visualBusy(buildings)+visualBusy(vegetation),aerial,coverage:{...coverage},failed:terrainFailed}
+        cockpitSettled,terrainBusy:visualBusy(terrain),detailBusy:visualBusy(buildings)+visualBusy(vegetation),aerial,coverage:{...coverage},failed:terrainFailed}
     },
     get terrainReady() { return terrainModels > 0 },
     get terrainFailed() { return terrainFailed },

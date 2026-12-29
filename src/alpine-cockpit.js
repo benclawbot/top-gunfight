@@ -1,8 +1,9 @@
 import * as THREE from 'three'
 import { vec } from './sim.js'
-import {alpinePanelPoint,makeLowerCabinShell,portraitCabinLowering} from './alpine-cabin-shell.js'
+import {wideCockpitProfiles,makeWideCockpitGeometry} from './wide-cockpit-art.js'
+import {alpinePanelPoint,makeLowerCabinShell,makeLowerCabinGeometry,portraitCabinLowering} from './alpine-cabin-shell.js'
 
-export function alpineCockpit(scene,source) {
+export function alpineCockpit(scene,source,loader=typeof document!=='undefined'?new THREE.TextureLoader():null) {
  const point=alpinePanelPoint
  const geo=new THREE.PlaneGeometry(1,1,40,22)
  const {position,uv}=geo.attributes
@@ -21,6 +22,20 @@ export function alpineCockpit(scene,source) {
  shell.visible=panel.visible=false
  scene.add(shell,panel)
  const maps=[]
+ const originalShellGeo=shell.geometry
+ let disposed=false
+ const wide=wideCockpitProfiles.map(profile=>{
+  const asset={profile,status:loader?'loading':'failed',map:null,panelGeo:makeWideCockpitGeometry(profile),
+    shellGeo:makeLowerCabinGeometry(profile)}
+  if(loader)Promise.resolve().then(()=>loader.loadAsync(profile.url)).then(map=>{
+   if(disposed){map.dispose();return}
+   map.colorSpace=THREE.SRGBColorSpace;map.flipY=true
+   map.magFilter=THREE.LinearFilter;map.minFilter=THREE.LinearMipmapLinearFilter
+   map.generateMipmaps=true;map.needsUpdate=true
+   asset.map=map;asset.status='ready'
+  }).catch(()=>{asset.status='failed'})
+  return asset
+ })
  const update=(actor,external,project,viewport=null)=>{
   panel.visible=shell.visible=!external
   const lower=external||!viewport?0:portraitCabinLowering(viewport.aspect,viewport.fov)
@@ -40,15 +55,21 @@ export function alpineCockpit(scene,source) {
     map.needsUpdate=true
     maps[actor.type]=map
    }
-   if(panel.material.map!==maps[actor.type]){panel.material.map=maps[actor.type];panel.material.needsUpdate=true}
-   shell.material.uniforms.panelMap.value=maps[actor.type]
+   const asset=wide[actor.type],isWide=asset?.status==='ready'
+   const map=isWide?asset.map:maps[actor.type]
+   panel.geometry=isWide?asset.panelGeo:geo
+   shell.geometry=isWide?asset.shellGeo:originalShellGeo
+   if(panel.material.map!==map){panel.material.map=map;panel.material.needsUpdate=true}
+   shell.material.uniforms.panelMap.value=map
   }
   return (u,v)=>project(point(u,v).applyQuaternion(actor.q).add(panel.position))
  }
+ update.preparationReady=()=>wide.every(asset=>asset.status!=='loading')
  update.dispose=()=>{
-  scene.remove(shell,panel)
-  shell.geometry.dispose();shell.material.dispose()
-  panel.geometry.dispose();panel.material.dispose()
+  disposed=true;scene.remove(shell,panel)
+  originalShellGeo.dispose();shell.material.dispose()
+  geo.dispose();panel.material.dispose()
+  for(const asset of wide){asset.map?.dispose();asset.panelGeo.dispose();asset.shellGeo.dispose()}
   for(const map of maps)map?.dispose()
   maps.length=0
  }

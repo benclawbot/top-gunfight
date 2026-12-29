@@ -17,8 +17,10 @@ export function portraitCabinLowering(aspect,verticalFov){
   const desired=-seam.z*1.04*halfTan+seam.y
   return THREE.MathUtils.clamp(desired,0,.48)*weight
 }
-export function lowerCabinPoint(u,t){
-  const p=alpinePanelPoint(u,.997)
+export function lowerCabinPoint(u,t,profile=null){
+  const oldU=profile?(u-profile.offsetX)/profile.scaleX:u
+  const seamV=profile?(1-profile.offsetY)/profile.scaleY-.003:.997
+  const p=alpinePanelPoint(oldU,seamV)
   const s=t*t*(3-2*t)
   // The cockpit floor runs rearward under the pilot, rather than stretching
   // the photographic dashboard. Width increases into the lower side consoles.
@@ -26,7 +28,7 @@ export function lowerCabinPoint(u,t){
     THREE.MathUtils.lerp(p.y,-.62,t),
     THREE.MathUtils.lerp(p.z,.90,t))
 }
-export function makeLowerCabinGeometry(){
+export function makeLowerCabinGeometry(profile=null){
   const positions=[],uvs=[],side=[],indices=[]
   const addGrid=(nu,nv,point,wall)=>{
     const start=positions.length/3
@@ -39,13 +41,13 @@ export function makeLowerCabinGeometry(){
       indices.push(a,c,b,b,c,d)
     }
   }
-  addGrid(40,16,lowerCabinPoint,0)
+  addGrid(40,16,(u,t)=>lowerCabinPoint(u,t,profile),0)
   // Short side returns prevent seeing the exterior below the side consoles
   // when leaning or looking sideways. No extra geometry above the original sill.
   for(const sign of [-1,1]){
     const edge=sign<0?0:1
     addGrid(8,16,(u,t)=>{
-      const p=lowerCabinPoint(edge,t)
+      const p=lowerCabinPoint(edge,t,profile)
       const ramp=THREE.MathUtils.smoothstep(t,0,.16)
       p.x+=sign*u*(.20+.10*ramp)
       p.y+=u*(.035+.385*ramp)
