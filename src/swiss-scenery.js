@@ -90,7 +90,7 @@ export function dressScenery(tiles,forest,scanned,{baselineFoliage=false}={}){
    function surface(source){
     if(materials.has(source))return materials.get(source)
     const m=new THREE.MeshBasicMaterial({side:source.side,fog:true})
-    m.customProgramCacheKey=()=>forest?(newFoliage?'trees-textured-v32':'trees-distance-v28'):scanned?'facades-scanned-candidate':'facades-distance-v28'
+    m.customProgramCacheKey=()=>forest?(newFoliage?'trees-cc0-v33':'trees-distance-v28'):scanned?'facades-scanned-candidate':'facades-distance-v28'
     m.onBeforeCompile=shader=>{
      shader.vertexShader='varying vec3 worldPoint;\n'+shader.vertexShader.replace(
       '#include <project_vertex>',`#include <project_vertex>

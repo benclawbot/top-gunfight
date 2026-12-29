@@ -10,6 +10,10 @@ The mission catalog includes **20 Swiss sorties** across 18 named airfields, wit
 
 All aircraft still have adjustable cockpit and chase views with separate zoom levels, plus the existing cannon, missile, flare, head-tracking and throttle controls.
 
+## V33 · CC0 leaf and bark photography
+
+The existing decorative tree shader now uses a locally baked 256² RGBA atlas made from ambientCG photo-scanned oak and broadleaf leaves plus fir bark (CC0). Actual leaf scan RGB and scanned bark luminance replace procedural texture channels while preserving the same geometry, instancing, light smoothing, startup upload and sampling budget. Source images and exact provenance are in [CC0 foliage material notes](docs/cc0-foliage-material.md).
+
 ## V32 · Textured decorative foliage and loading verification
 
 An original, locally baked, shared mipmapped canopy/bark texture replaces the flat green vegetation shading. Soft directional light, instanced normals and natural color variation retain the existing geometry, coordinates, draw counts and scene assets. The texture is embedded in the game bundle and uploaded before the first scene frame. A generic fix makes empty model containers traverse to their existing drawable children without changing drawable-model dimensions, geometry or view ranges; a failed decorative layer no longer counts as ready. Initial preparation reports the failure instead of silently claiming success. The world map itself remains streamed and is not a baked offline map.

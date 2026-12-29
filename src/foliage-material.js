@@ -7,7 +7,7 @@ export function getFoliagePattern(){
  const decoded=atob(FOLIAGE_RGBA),bytes=new Uint8Array(decoded.length)
  for(let i=0;i<bytes.length;i++)bytes[i]=decoded.charCodeAt(i)
  const texture=new THREE.DataTexture(bytes,FOLIAGE_SIZE,FOLIAGE_SIZE,THREE.RGBAFormat,THREE.UnsignedByteType)
- texture.name='Original baked canopy and bark detail'
+ texture.name='CC0 scanned canopy and bark detail'
  texture.wrapS=texture.wrapT=THREE.RepeatWrapping
  texture.magFilter=THREE.LinearFilter;texture.minFilter=THREE.LinearMipmapLinearFilter
  texture.generateMipmaps=true;texture.needsUpdate=true
@@ -59,17 +59,18 @@ export const FOLIAGE_GLSL=FOLIAGE_VARYING+`
   vec3 ux=dFdx(uv),uy=dFdy(uv);
   if(nearTexture>.0001){
    vec3 weight=abs(n);weight*=weight;weight/=max(dot(weight,vec3(1.)),.0001);
-   float pattern=textureGrad(foliagePattern,uv.yz,ux.yz,uy.yz).r*weight.x
-    +textureGrad(foliagePattern,uv.xz,ux.xz,uy.xz).r*weight.y
-    +textureGrad(foliagePattern,uv.xy,ux.xy,uy.xy).r*weight.z;
-   leaf*=mix(1.,.36+1.35*pattern,nearTexture);
-   leaf+=vec3(.023,.016,.004)*pow(pattern,3.)*nearTexture;
+   vec3 pattern=textureGrad(foliagePattern,uv.yz,ux.yz,uy.yz).rgb*weight.x
+    +textureGrad(foliagePattern,uv.xz,ux.xz,uy.xz).rgb*weight.y
+    +textureGrad(foliagePattern,uv.xy,ux.xy,uy.xy).rgb*weight.z;
+   // The atlas stores linear RGB derived from real leaf scans, not a green
+   // synthetic pattern. Mix out fine detail at a stable pixel footprint.
+   leaf=mix(leaf,pattern*(.65+.48*broad)*(.84+.25*canopy),nearTexture);
   }
   // Bark is applied only when the source material explicitly labels wood.
   vec2 buv=vec2(projected.x*.76,projected.y*.18);
   vec2 bx=dFdx(buv),by=dFdy(buv);
   if(foliageBark>.5){
-   float bark=textureGrad(foliagePattern,buv,bx,by).b;
+   float bark=textureGrad(foliagePattern,buv,bx,by).a;
    leaf=mix(vec3(.052,.033,.019),vec3(.141,.091,.052),bark);
   }
   return leaf*light*vec3(.96,1.0,.91);

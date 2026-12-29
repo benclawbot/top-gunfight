@@ -3,13 +3,14 @@ import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import {getFoliagePattern,isBarkMaterial} from '../src/foliage-material.js'
 import {dressScenery} from '../src/swiss-scenery.js'
-test('original local foliage atlas is shared, repeatable and mipmapped',()=>{
+test('CC0-derived local foliage atlas is shared, repeatable and mipmapped',()=>{
  const t=getFoliagePattern()
- assert.equal(t,getFoliagePattern());assert.equal(t.image.data.length,128*128*4)
+ assert.equal(t,getFoliagePattern());assert.equal(t.image.data.length,256*256*4)
  assert.ok(t.generateMipmaps);assert.equal(t.minFilter,THREE.LinearMipmapLinearFilter)
  assert.equal(t.wrapS,THREE.RepeatWrapping);assert.equal(t.wrapT,THREE.RepeatWrapping)
  const values=new Set();for(let i=0;i<t.image.data.length;i+=4)values.add(t.image.data[i])
- assert.ok(values.size>80)
+ assert.ok(values.size>40)
+ const alpha=new Set();for(let i=3;i<t.image.data.length;i+=4)alpha.add(t.image.data[i]);assert.ok(alpha.size>200)
 })
 test('canopy and explicit bark use shared texture without changing any mesh coordinates or draw topology',()=>{
  const geo=new THREE.IcosahedronGeometry(2,1)
@@ -23,6 +24,8 @@ test('canopy and explicit bark use shared texture without changing any mesh coor
   mesh.material.onBeforeCompile(sh)
   assert.equal(sh.uniforms.foliageBark.value,bark);assert.equal(sh.uniforms.foliagePattern.value,getFoliagePattern())
   assert.match(sh.fragmentShader,/foliageColor\(worldPoint,foliageNormal\)/)
+  assert.match(sh.fragmentShader,/textureGrad\(foliagePattern,uv.yz,ux.yz,uy.yz\).rgb/)
+  assert.match(sh.fragmentShader,/textureGrad\(foliagePattern,buv,bx,by\).a/)
   assert.match(sh.vertexShader,/foliageNormal=\(normalMatrix\*foliageObjectNormal\)/)
   assert.equal(mesh.geometry,geo)
   assert.deepEqual(mesh.geometry.attributes.position.array,pos)

@@ -1,0 +1,56 @@
+{
+  "v32": {
+    "baseline": false,
+    "before": {
+      "hash": 300820642,
+      "triangles": 3638
+    },
+    "after": {
+      "hash": 300820642,
+      "triangles": 3638
+    },
+    "draws": 59,
+    "triangles": 3640,
+    "programs": [
+      {
+        "linked": true
+      },
+      {
+        "linked": true
+      },
+      {
+        "linked": true
+      }
+    ],
+    "textures": 1,
+    "glError": 0,
+    "errors": []
+  },
+  "v33": {
+    "baseline": false,
+    "before": {
+      "hash": 300820642,
+      "triangles": 3638
+    },
+    "after": {
+      "hash": 300820642,
+      "triangles": 3638
+    },
+    "draws": 59,
+    "triangles": 3640,
+    "programs": [
+      {
+        "linked": true
+      },
+      {
+        "linked": true
+      },
+      {
+        "linked": true
+      }
+    ],
+    "textures": 1,
+    "glError": 0,
+    "errors": []
+  }
+}
