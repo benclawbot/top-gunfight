@@ -19,7 +19,7 @@ const mkTile=(renderer,index,{visible=true,used=true,error=20,distance=500,paren
 })
 function setup(mobile=false){
  const ctl=createSwissStreaming({mobile,clock:()=>0}),terrain=new TilesRenderer('https://example.org/terrain.json'),b=new TilesRenderer('https://example.org/buildings.json'),ve=new TilesRenderer('https://example.org/trees.json'),imagery={downloadQueue:null},plugin={processQueue:null}
- ctl.bindTiles(terrain,'terrain');ctl.bindTiles(b,'detail');ctl.bindTiles(ve,'detail');ctl.bindImagery(imagery,plugin)
+ ctl.bindTiles(terrain,'terrain');ctl.bindTiles(b,'building');ctl.bindTiles(ve,'vegetation');ctl.bindImagery(imagery,plugin)
  return {ctl,terrain,b,ve,imagery,plugin}
 }
 test('one per-frame launch despite immediate completions; preserve priority and cancellation',async()=>{
@@ -36,14 +36,16 @@ test('one per-frame launch despite immediate completions; preserve priority and 
 })
 test('separate visual channels own actual tiles renderer caches/queues; no default global mutation',()=>{
  const {ctl,terrain,b,ve,imagery,plugin}=setup()
- assert.equal(terrain.lruCache,b.lruCache)
+ assert.notEqual(terrain.lruCache,b.lruCache)
  assert.equal(terrain.lruCache,ve.lruCache)
  assert.equal(terrain.lruCache,ctl.cache)
- assert.equal(ctl.cache.maxBytesSize,304*2**20)
+ assert.equal(ctl.cache.maxBytesSize+b.lruCache.maxBytesSize,304*2**20)
+ assert.equal(ctl.cache.maxSize+b.lruCache.maxSize,1900)
  assert.equal(terrain.downloadQueue.maxJobsPerOrigin,8)
- assert.equal(b.downloadQueue.maxJobsPerOrigin,3)
+ assert.equal(b.downloadQueue.maxJobsPerOrigin,2)
+ assert.equal(ve.downloadQueue.maxJobsPerOrigin,1)
  assert.equal(imagery.downloadQueue.maxJobsPerOrigin,8)
- assert.equal(b.downloadQueue,ve.downloadQueue)
+ assert.notEqual(b.downloadQueue,ve.downloadQueue)
  assert.notEqual(terrain.downloadQueue,b.downloadQueue)
  assert.notEqual(plugin.processQueue,terrain.parseQueue)
  assert.equal(terrain.parseQueue.maxJobs,2)
@@ -56,6 +58,8 @@ test('separate visual channels own actual tiles renderer caches/queues; no defau
  assert.ok(!terrain.plugins.some(p=>p.name==='FADE_TILES_PLUGIN'))
  const m=setup(true)
  assert.equal(m.ctl.cache.maxBytesSize,174*2**20)
+ assert.equal(m.terrain.lruCache,m.b.lruCache);assert.equal(m.b.lruCache,m.ve.lruCache)
+ assert.equal(m.b.downloadQueue,m.ve.downloadQueue);assert.equal(m.b.parseQueue,m.ve.parseQueue)
  assert.equal(m.ctl.dracoWorkers,1)
  assert.equal(m.terrain.parseQueue.maxJobs,1)
  assert.equal(m.terrain.downloadQueue.maxJobsPerOrigin,5)
@@ -154,4 +158,34 @@ test('V23 native material and fade durations remain configurable without duplica
  assert.equal(houses.plugins.filter(p=>p.name==='FADE_TILES_PLUGIN').length,1)
  assert.equal(houses.getPluginByName('FADE_TILES_PLUGIN').maximumFadeOutTiles,24)
  assert.equal(houses.maxTilesProcessed,70)
+})
+
+test('desktop building cache remains usable while a saturated foliage/terrain cache refuses more entries',()=>{
+ const {ctl,b,ve}=setup()
+ const prev=ve.lruCache.maxSize
+ ve.lruCache.maxSize=1
+ const fake={}
+ assert.equal(ve.lruCache.add(fake,()=>{}),true)
+ assert.equal(ve.lruCache.isFull(),true)
+ assert.equal(ve.lruCache.add({},()=>{}),false)
+ assert.equal(b.lruCache.isFull(),false)
+ assert.equal(b.lruCache.add({},()=>{}),true)
+ ve.lruCache.maxSize=prev
+ assert.equal(ctl.status().cacheTiles,2)
+})
+test('desktop both decorative backlogs make progress without exceeding one decode admission per frame',async()=>{
+ const {ctl,b,ve}=setup()
+ let order=[],pending=[]
+ for(let n=0;n<10;n++){
+  pending.push(b.parseQueue.add(mkTile(b,n),()=>order.push('building')))
+  pending.push(ve.parseQueue.add(mkTile(ve,n),()=>order.push('vegetation')))
+ }
+ for(let i=1;i<=20;i++){
+  let previous=order.length;ctl.beginFrame(16.67*i);await tick()
+  assert.equal(order.length-previous,1,'combined detail decode admission cap')
+ }
+ await Promise.all(pending)
+ assert.equal(order.filter(x=>x==='building').length,10)
+ assert.equal(order.filter(x=>x==='vegetation').length,10)
+ assert(order.slice(0,4).includes('building')&&order.slice(0,4).includes('vegetation'))
 })

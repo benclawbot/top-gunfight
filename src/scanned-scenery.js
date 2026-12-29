@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import {createBuildingPalette} from './building-material-palette.js'
 export const SIZE=512, LAYERS=4
 // Keep the unchanged V29 material as a zero-request A/B and fallback path.
 export function useScannedScenery(search=''){
@@ -7,6 +8,7 @@ export function useScannedScenery(search=''){
 // A single compact, shared local visual-detail atlas (not geographic imagery).
 // Four mipmapped layers: gravel, rock, weathered plaster, terracotta.
 export function createScannedScenery(fetcher=globalThis.fetch){
+ const buildingPalette=createBuildingPalette(fetcher)
  const count=SIZE*SIZE*LAYERS*4
  const bytes=new Uint8Array(count).fill(128)
  const texture=new THREE.DataArrayTexture(bytes,SIZE,SIZE,LAYERS)
@@ -31,7 +33,7 @@ export function createScannedScenery(fetcher=globalThis.fetch){
   for(let i=0;i<LAYERS;i++)bytes.set(layers[i],i*layerBytes)
   texture.needsUpdate=true;uniforms.scannedStrength.value=1
  }).catch(()=>{}).finally(()=>{clearTimeout(timeout);settled=true})
- return {uniforms,ready:()=>settled,dispose(){disposed=true;clearTimeout(timeout);controller.abort();texture.dispose()}}
+ return {uniforms,buildingPalette,ready:()=>settled&&buildingPalette.ready(),dispose(){disposed=true;clearTimeout(timeout);controller.abort();texture.dispose();buildingPalette.dispose()}}
 }
 export function detailWeight(footprint,inner,outer){return 1-THREE.MathUtils.smoothstep(footprint,inner,outer)}
 // Inherit the base colour and only introduce independently sampled finer detail

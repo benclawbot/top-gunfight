@@ -110,6 +110,8 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
   const device = matchMedia('(max-width: 700px), (pointer: coarse)').matches ? 'mobile' : 'desktop'
   const streaming = createSwissStreaming({mobile:device === 'mobile'})
   const status = document.createElement('div')
+  const sceneryDebug=new URLSearchParams(location.search).get('sceneryDebug')==='1'
+  let nextSceneryStatus=0
   const activate = () => {
     streaming.setActive(true)
     status.hidden = false
@@ -200,7 +202,7 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
     // Existing decorative geometry only: empty model containers must not be treated as drawable LODs.
     if(url===BUILDINGS_URL)installStructuralScenery(tiles)
     dressScenery(tiles,url===VEGETATION_URL,scanned)
-    streaming.bindTiles(tiles,'detail',url===VEGETATION_URL?1250:800)
+    streaming.bindTiles(tiles,url===VEGETATION_URL?'vegetation':'building',url===VEGETATION_URL?1250:800)
     addReorientation(tiles)
     scene.add(tiles.group)
     return tiles
@@ -305,6 +307,7 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
     sceneryCamera.far=2850
     sceneryCamera.updateProjectionMatrix()
     setTilesCamera(vegetation)
+    if(sceneryDebug&&performance.now()>=nextSceneryStatus){nextSceneryStatus=performance.now()+850;updateStatus()}
     if (state.time === 0 && state.runway) {
       // Wait for the mesh at this runway, not an unrelated tile left from the previous flight.
       point.set(actor.p.x, 40000, actor.p.z)
@@ -332,7 +335,9 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
   waterCredit.textContent = '© OpenStreetMap contributors'
   const updateStatus = () => {
     const note = terrainFailed ? ' · terrain connection unavailable' : terrainModels ? '' : ' · streaming terrain'
-    status.replaceChildren(document.createTextNode('© swisstopo · '), waterCredit, document.createTextNode(note))
+    // Optional renderer-only diagnostics: counts, not coordinates or flight data.
+    const details=sceneryDebug?` · 3D tiles: B ${buildings?.visibleTiles?.size||0} / V ${vegetation?.visibleTiles?.size||0} · errors ${sceneryLayerFailures(buildings)+sceneryLayerFailures(vegetation)}`:''
+    status.replaceChildren(document.createTextNode('© swisstopo · '), waterCredit, document.createTextNode(note+details))
   }
   updateStatus()
   ;(document.getElementById('terrainAttribution')||parent).append(status)

@@ -1,0 +1,74 @@
+[
+  {
+    "q": "baseline",
+    "errors": [],
+    "req": [
+      "/scenery/building-palette.rgba.gz",
+      "/scenery/scanned-0.rgba.gz",
+      "/scenery/scanned-1.rgba.gz",
+      "/scenery/scanned-2.rgba.gz",
+      "/scenery/scanned-3.rgba.gz"
+    ],
+    "baseline": true,
+    "before": 3910186353,
+    "after": 3910186353,
+    "draws": 17,
+    "triangles": 146,
+    "textures": 1,
+    "glError": 0,
+    "programs": [
+      true,
+      true,
+      true
+    ],
+    "paletteReady": 1
+  },
+  {
+    "q": "candidate",
+    "errors": [],
+    "req": [
+      "/scenery/building-palette.rgba.gz",
+      "/scenery/scanned-0.rgba.gz",
+      "/scenery/scanned-1.rgba.gz",
+      "/scenery/scanned-2.rgba.gz",
+      "/scenery/scanned-3.rgba.gz"
+    ],
+    "baseline": false,
+    "before": 3910186353,
+    "after": 3910186353,
+    "draws": 17,
+    "triangles": 146,
+    "textures": 2,
+    "glError": 0,
+    "programs": [
+      true,
+      true,
+      true
+    ],
+    "paletteReady": 1
+  },
+  {
+    "q": "unavailable",
+    "errors": [],
+    "req": [
+      "/scenery/building-palette.rgba.gz",
+      "/scenery/scanned-0.rgba.gz",
+      "/scenery/scanned-1.rgba.gz",
+      "/scenery/scanned-2.rgba.gz",
+      "/scenery/scanned-3.rgba.gz"
+    ],
+    "baseline": false,
+    "before": 3910186353,
+    "after": 3910186353,
+    "draws": 17,
+    "triangles": 146,
+    "textures": 2,
+    "glError": 0,
+    "programs": [
+      true,
+      true,
+      true
+    ],
+    "paletteReady": 0
+  }
+]

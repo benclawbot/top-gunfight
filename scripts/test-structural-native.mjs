@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import {TilesRenderer} from '3d-tiles-renderer/three'
 import {installStructuralScenery} from '../src/structural-scenery.js'
+import {sceneryDetailProfile} from '../src/scenery-detail-profile.js'
 import assert from 'node:assert/strict'
 globalThis.window={location:{href:'https://fixture.invalid/'}}
 globalThis.requestAnimationFrame=fn=>setTimeout(()=>fn(performance.now()),0)
@@ -25,15 +26,16 @@ function fixtureB3dm(){
  return Buffer.concat([b,ft,glb])
 }
 const model=fixtureB3dm()
-function manifest(refine='ADD',error=.025){
- const leaf={boundingVolume:bounds,geometricError:0,content:{uri:'house.b3dm'}}
- return {asset:{version:'1.0'},geometricError:error,root:{boundingVolume:bounds,geometricError:error,refine,children:[{boundingVolume:bounds,geometricError:error/2,children:[leaf]}]}}
+function manifest(refine='ADD',error=.025,depth=2){
+ let root={boundingVolume:bounds,geometricError:0,content:{uri:'house.b3dm'}}
+ for(let i=0;i<depth;i++)root={boundingVolume:bounds,geometricError:error,refine,children:[root]}
+ return {asset:{version:'1.0'},geometricError:error,root}
 }
-async function exercise(candidate,{fail=false,empty=false,offscreen=false}={}){
- const stats={load:0,fail:0,requests:0,visible:0},root=manifest()
+async function exercise(candidate,{fail=false,empty=false,offscreen=false,depth=2,profile={errorTarget:6,maxDepth:16}}={}){
+ const stats={load:0,fail:0,requests:0,visible:0},root=manifest('ADD',.025,depth)
  if(empty)root.root.children=[]
  const tiles=new TilesRenderer('https://fixture.invalid/tileset.json')
- tiles.errorTarget=6;tiles.maxDepth=16
+ tiles.errorTarget=profile.errorTarget;tiles.maxDepth=profile.maxDepth
  tiles.registerPlugin({name:'FIXTURE_ART_ONLY',fetchData(u){
   if(u.endsWith('tileset.json'))return Promise.resolve(new Response(JSON.stringify(root),{headers:{'content-type':'application/json'}}))
   if(u.endsWith('house.b3dm')){stats.requests++;return Promise.resolve(new Response(model,{status:fail?503:200}))}
@@ -55,3 +57,7 @@ console.log({old,now,empty,offscreen})
 assert.equal(old.requests,0);assert.equal(old.visible,0)
 assert.equal(now.load,1);assert.equal(now.visible,1)
 assert.equal(empty.requests,0);assert.equal(offscreen.requests,0)
+
+const deepMobile=await exercise(true,{depth:20,profile:sceneryDetailProfile(true).building}),deepDesktop=await exercise(true,{depth:20,profile:sceneryDetailProfile(false).building})
+console.log({deepMobile,deepDesktop})
+assert.equal(deepMobile.visible,0);assert.equal(deepDesktop.visible,1);assert.equal(deepDesktop.load,1)

@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import {SCANNED_GLSL} from './scanned-scenery.js'
+import {BUILDING_PALETTE_GLSL} from './building-material-palette.js'
 import {getFoliagePattern,isBarkMaterial,FOLIAGE_VARYING,FOLIAGE_GLSL} from './foliage-material.js'
 
 // Blend distant 3D detail into the orthophoto before the finite scenery
@@ -35,7 +36,7 @@ const common=`
   return 1.-smoothstep(width-aa,width+aa,abs(x));
  }
 `
-const buildings=(scanned)=>`
+const buildings=(scanned,palette)=>`
  vec3 dpdx=dFdx(worldPoint),dpdy=dFdy(worldPoint);
  vec3 face=normalize(cross(dpdx,dpdy));
  vec3 light=normalize(vec3(.754,.592,-.283));
@@ -50,6 +51,7 @@ const buildings=(scanned)=>`
  float detail=1.-smoothstep(1.,7.,footprint);
  vec3 stucco=mix(vec3(.26,.245,.213),vec3(.66,.615,.52),seed);
  ${scanned?'stucco*=scanDetail(uv/2.3,2.,scanWeight(footprint,.18,1.15));':''}
+ ${palette?'stucco=scanFacadePalette(stucco,uv,ground,footprint,roof);':''}
  vec2 repeatUV=uv/vec2(3.45,3.12);
  vec2 f=fract(repeatUV)-.5;
  float pane=randCell(floor(repeatUV));
@@ -67,6 +69,13 @@ const buildings=(scanned)=>`
  float seams=band(fract(tile.y)-.5,.042,.038);
  shingles*=1.+(.18*(randCell(floor(tile))-.5)-.26*seams)*(1.-smoothstep(.12,.65,footprint));
  ${scanned?'shingles*=scanDetail(ground/2.,3.,scanWeight(footprint,.20,1.15));':''}
+ ${palette?`
+  vec3 slopeDirection=normalize(vec3(face.x,0.,face.z)+vec3(.000001,0.,.000001));
+  vec2 roofAlong=vec2(-slopeDirection.z,slopeDirection.x);
+  vec2 roofUv=vec2(dot(ground,roofAlong),dot(worldPoint,slopeDirection)*max(.25,face.y)-y*sqrt(max(0.,1.-face.y*face.y)));
+  shingles=scanRoofPalette(shingles,roofUv,ground,footprint,face.y,roof);
+ `:''}
+
  vec3 facade=mix(wall,shingles,roof);
  facade*=vec3(.36,.418,.51)+sun*vec3(.96,.82,.65);
  diffuseColor.rgb=facade;
@@ -82,6 +91,7 @@ const trees=`
 
 export function dressScenery(tiles,forest,scanned,{baselineFoliage=false}={}){
  const newFoliage=forest&&!baselineFoliage
+ const buildingPalette=!forest?scanned?.buildingPalette:null
  const foliagePattern=newFoliage?getFoliagePattern():null
  tiles.registerPlugin({name:'SWISS_SURFACES',processTileModel(scene){
   const materials=new Map()
@@ -90,7 +100,7 @@ export function dressScenery(tiles,forest,scanned,{baselineFoliage=false}={}){
    function surface(source){
     if(materials.has(source))return materials.get(source)
     const m=new THREE.MeshBasicMaterial({side:source.side,fog:true})
-    m.customProgramCacheKey=()=>forest?(newFoliage?'trees-cc0-v33':'trees-distance-v28'):scanned?'facades-scanned-candidate':'facades-distance-v28'
+    m.customProgramCacheKey=()=>forest?(newFoliage?'trees-cc0-v33':'trees-distance-v28'):buildingPalette?'facades-cc0-variety-v34':scanned?'facades-scanned-candidate':'facades-distance-v28'
     m.onBeforeCompile=shader=>{
      shader.vertexShader='varying vec3 worldPoint;\n'+shader.vertexShader.replace(
       '#include <project_vertex>',`#include <project_vertex>
@@ -111,7 +121,8 @@ export function dressScenery(tiles,forest,scanned,{baselineFoliage=false}={}){
       shader.uniforms.foliageBark={value:isBarkMaterial(source)?1:0}
      }
      if(!forest&&scanned) Object.assign(shader.uniforms,scanned.uniforms)
-     shader.fragmentShader=common+(newFoliage?FOLIAGE_GLSL:'')+(!forest&&scanned?SCANNED_GLSL:'')+shader.fragmentShader.replace('#include <color_fragment>',forest?(newFoliage?'diffuseColor.rgb=foliageColor(worldPoint,foliageNormal);':trees):buildings(!!scanned)).replace('#include <dithering_fragment>',sceneryDistanceGLSL(forest)+'\n#include <dithering_fragment>')
+     if(buildingPalette) Object.assign(shader.uniforms,buildingPalette.uniforms)
+     shader.fragmentShader=common+(newFoliage?FOLIAGE_GLSL:'')+(!forest&&scanned?SCANNED_GLSL:'')+(buildingPalette?BUILDING_PALETTE_GLSL:'')+shader.fragmentShader.replace('#include <color_fragment>',forest?(newFoliage?'diffuseColor.rgb=foliageColor(worldPoint,foliageNormal);':trees):buildings(!!scanned,!!buildingPalette)).replace('#include <dithering_fragment>',sceneryDistanceGLSL(forest)+'\n#include <dithering_fragment>')
     }
     materials.set(source,m)
     return m

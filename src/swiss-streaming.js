@@ -106,20 +106,34 @@ export function createSwissStreaming(options={}){
   const {mobile=false,clock=()=>performance.now()}=options
   const preset=mobile?PRESETS.mobile:PRESETS.desktop
   let lastTime=null,ewma=16.67,frameId=0,slow=0,active=true
+  // Desktop reserves a visual-only lane for existing decorative buildings.
+  // Dense vegetation cannot consume every detail request/cache entry.
+  // Mobile retains the exact shared budget and queue layout.
+  const separateBuildings=!mobile
   const terrainParse=new FrameLaunchQueue({maxJobs:preset.parse,starts:1,priority:visualPriority})
   const detailsParse=new FrameLaunchQueue({maxJobs:preset.detailParse,starts:1,priority:visualPriority})
+  const buildingParse=separateBuildings?new FrameLaunchQueue({maxJobs:1,starts:0,priority:visualPriority}):detailsParse
   const terrainNodes=new FrameLaunchQueue({maxJobs:preset.nodes,starts:mobile?4:8,priority:nodePriority})
-  const detailsNodes=new FrameLaunchQueue({maxJobs:preset.detailNodes,starts:mobile?2:4,priority:nodePriority})
+  const detailsNodes=new FrameLaunchQueue({maxJobs:separateBuildings?2:preset.detailNodes,starts:2,priority:nodePriority})
+  const buildingNodes=separateBuildings?new FrameLaunchQueue({maxJobs:4,starts:2,priority:nodePriority}):detailsNodes
   const compose=new FrameLaunchQueue({maxJobs:preset.imageCompose,starts:1,priority:composePriority})
-  const lanes=[terrainParse,detailsParse,terrainNodes,detailsNodes,compose]
-  const terrainNetwork=newDownloadQueue(preset.terrainNet),detailsNetwork=newDownloadQueue(preset.detailNet),imageryNetwork=newDownloadQueue(preset.imageNet,unifiedPriorityCallback)
-  const net=[terrainNetwork,detailsNetwork,imageryNetwork]
-  // Cache is shared inside this Swiss renderer only, not with other map modes
-  // or any later instance of the view. Enough headroom to avoid constant
-  // eviction when detailed imagery, new models and LOD parents coexist.
-  const cache=new LRUCache()
-  cache.unloadPriorityCallback=DEFAULT_LRU_CACHE.unloadPriorityCallback
-  Object.assign(cache,{minSize:preset.minTiles,maxSize:preset.maxTiles,minBytesSize:preset.minCache*MB,maxBytesSize:preset.maxCache*MB})
+  const lanes=[...new Set([terrainParse,detailsParse,buildingParse,terrainNodes,detailsNodes,buildingNodes,compose])]
+  const terrainNetwork=newDownloadQueue(preset.terrainNet),detailsNetwork=newDownloadQueue(separateBuildings?1:preset.detailNet),imageryNetwork=newDownloadQueue(preset.imageNet,unifiedPriorityCallback)
+  const buildingNetwork=separateBuildings?newDownloadQueue(2):detailsNetwork
+  const net=[{q:terrainNetwork,limit:preset.terrainNet},{q:detailsNetwork,limit:separateBuildings?1:preset.detailNet},{q:imageryNetwork,limit:preset.imageNet}]
+  if(separateBuildings)net.push({q:buildingNetwork,limit:2})
+  function visualCache(minTiles,maxTiles,minMB,maxMB){
+    const q=new LRUCache()
+    q.unloadPriorityCallback=DEFAULT_LRU_CACHE.unloadPriorityCallback
+    Object.assign(q,{minSize:minTiles,maxSize:maxTiles,minBytesSize:minMB*MB,maxBytesSize:maxMB*MB})
+    return q
+  }
+  // Keep exact aggregate desktop and mobile byte/tile limits. This is a
+  // reservation, not a larger graphics-memory budget.
+  const reserved=separateBuildings?{minTiles:80,maxTiles:500,minCache:40,maxCache:96}:null
+  const cache=visualCache(preset.minTiles-(reserved?.minTiles||0),preset.maxTiles-(reserved?.maxTiles||0),
+    preset.minCache-(reserved?.minCache||0),preset.maxCache-(reserved?.maxCache||0))
+  const buildingCache=separateBuildings?visualCache(reserved.minTiles,reserved.maxTiles,reserved.minCache,reserved.maxCache):cache
   let totalFrameMs=0
   const queueConfig=(time)=>{
     const dt=lastTime===null?16.67:time-lastTime
@@ -133,8 +147,19 @@ export function createSwissStreaming(options={}){
     terrainParse.beginFrame(frameId,1)
     terrainNodes.beginFrame(frameId,pressured?4:(mobile?4:8))
     compose.beginFrame(frameId,1)
-    detailsParse.beginFrame(frameId,detailOn?1:0)
-    detailsNodes.beginFrame(frameId,detailOn?(mobile?2:4):0)
+    if(separateBuildings){
+      // One new model decode per frame across the two detail lanes; alternate
+      // when both wait, and borrow the slot when only one has work.
+      const room=detailOn&&detailsParse.currJobs+buildingParse.currJobs<preset.detailParse
+      const buildTurn=buildingParse.items.length>0&&(!detailsParse.items.length||frameId%2===0)
+      buildingParse.beginFrame(frameId,room&&buildTurn?1:0)
+      detailsParse.beginFrame(frameId,room&&!buildTurn?1:0)
+      buildingNodes.beginFrame(frameId,detailOn?2:0)
+      detailsNodes.beginFrame(frameId,detailOn?2:0)
+    }else{
+      detailsParse.beginFrame(frameId,detailOn?1:0)
+      detailsNodes.beginFrame(frameId,detailOn?2:0)
+    }
     frameId++
   }
   queueConfig(clock())
@@ -142,13 +167,13 @@ export function createSwissStreaming(options={}){
     cache,
     get dracoWorkers(){return preset.dracoWorkers},
     bindTiles(tiles,kind='detail',fadeDuration=null){
-      const land=kind==='terrain'
-      tiles.lruCache=cache
+      const land=kind==='terrain',building=kind==='building'&&separateBuildings
+      tiles.lruCache=building?buildingCache:cache
       // Bound synchronous hierarchy preprocessing; the library defers remaining nodes.
       tiles.maxTilesProcessed=land?(mobile?90:140):(mobile?40:70)
-      tiles.downloadQueue=land?terrainNetwork:detailsNetwork
-      tiles.parseQueue=land?terrainParse:detailsParse
-      tiles.processNodeQueue=land?terrainNodes:detailsNodes
+      tiles.downloadQueue=land?terrainNetwork:building?buildingNetwork:detailsNetwork
+      tiles.parseQueue=land?terrainParse:building?buildingParse:detailsParse
+      tiles.processNodeQueue=land?terrainNodes:building?buildingNodes:detailsNodes
       // Keep the native parent/child REPLACE semantics. Fade only independent
       // visual building and foliage models; terrain keeps an opaque parent
       // until children are ready (no dither holes in ground).
@@ -168,9 +193,8 @@ export function createSwissStreaming(options={}){
     setActive(on){
       active=!!on
       if(active){lastTime=null;queueConfig(clock())}
-      for(let i=0;i<net.length;i++){
-        const q=net[i],lim=[preset.terrainNet,preset.detailNet,preset.imageNet][i]
-        q.maxJobsPerOrigin=active?lim:0
+      for(const {q,limit} of net){
+        q.maxJobsPerOrigin=active?limit:0
         if(active)for(const originQueue of q.originQueues.values())if(originQueue.items.length)originQueue.scheduleJobRun()
       }
       for(const q of lanes)q.setEnabled(active)
@@ -178,11 +202,16 @@ export function createSwissStreaming(options={}){
     status(){
       const stats=q=>({running:q.currJobs,queued:q.items.length,started:q.started,totalStarted:q.totalStarted})
       const network=q=>[...q.originQueues.values()].reduce((a,x)=>{a.running+=x.currJobs;a.queued+=x.items.length;return a},{running:0,queued:0})
+      const combine=(a,b)=>Object.fromEntries(Object.keys(a).map(k=>[k,a[k]+(b[k]||0)]))
+      const detailParse=separateBuildings?combine(stats(detailsParse),stats(buildingParse)):stats(detailsParse)
+      const detailHierarchy=separateBuildings?combine(stats(detailsNodes),stats(buildingNodes)):stats(detailsNodes)
+      const detailNetwork=separateBuildings?combine(network(detailsNetwork),network(buildingNetwork)):network(detailsNetwork)
       return {frameMs:totalFrameMs,meanFrameMs:ewma,pressured:slow>=6,active,
-        terrainParse:stats(terrainParse),detailParse:stats(detailsParse),imageryCompose:stats(compose),
-        terrainHierarchy:stats(terrainNodes),detailHierarchy:stats(detailsNodes),
-        terrainNetwork:network(terrainNetwork),detailNetwork:network(detailsNetwork),imageryNetwork:network(imageryNetwork),
-        cacheTiles:cache.itemSet.size,cacheBytes:cache.cachedBytes}
+        terrainParse:stats(terrainParse),detailParse,imageryCompose:stats(compose),
+        terrainHierarchy:stats(terrainNodes),detailHierarchy,
+        terrainNetwork:network(terrainNetwork),detailNetwork,imageryNetwork:network(imageryNetwork),
+        cacheTiles:cache.itemSet.size+(separateBuildings?buildingCache.itemSet.size:0),
+        cacheBytes:cache.cachedBytes+(separateBuildings?buildingCache.cachedBytes:0)}
     },
   }
 }

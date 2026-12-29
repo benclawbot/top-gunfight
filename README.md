@@ -10,6 +10,12 @@ The mission catalog includes **20 Swiss sorties** across 18 named airfields, wit
 
 All aircraft still have adjustable cockpit and chase views with separate zoom levels, plus the existing cannon, missile, flare, head-tracking and throttle controls.
 
+## V34 · Desktop decorative buildings and CC0 architectural palette
+
+Desktop reserves part of the existing visual cache and loading capacity for its decorative building layer instead of competing directly with foliage. Deeper empty hierarchy containers can reach existing model leaves while model error and visibility ranges remain unchanged. Mobile keeps its previous loading limits. A six-surface locally baked CC0 material palette adds plaster, stone, weathered timber, brick, slate and terracotta character to the existing decorative meshes, with the initial scene readiness gate waiting for the palette. The full geographic map remains streamed; no raw LiDAR or new geographic reconstruction was added.
+
+See [desktop decorative loading](docs/desktop-decorative-loading-v34.md) and [material palette source notes](docs/building-material-palette.md). Append `?sceneryDebug=1` for visual model tile counts and errors.
+
 ## V33 · CC0 leaf and bark photography
 
 The existing decorative tree shader now uses a locally baked 256² RGBA atlas made from ambientCG photo-scanned oak and broadleaf leaves plus fir bark (CC0). Actual leaf scan RGB and scanned bark luminance replace procedural texture channels while preserving the same geometry, instancing, light smoothing, startup upload and sampling budget. Source images and exact provenance are in [CC0 foliage material notes](docs/cc0-foliage-material.md).
