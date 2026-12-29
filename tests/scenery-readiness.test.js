@@ -54,14 +54,16 @@ test('stable distance fade preserves close detail, gradually disappears before c
   assert.equal(mesh.material.transparent,false);assert.equal(mesh.material.depthWrite,true)
  }
 })
-test('preparation UI renders behind opaque cover, no clock/input bypass remains',()=>{
+test('preparation renders behind the existing hangar, no clock/input bypass remains',()=>{
  const src=readFileSync(new URL('../src/main.js',import.meta.url),'utf8'),html=readFileSync(new URL('../dist/index.html',import.meta.url),'utf8'),css=readFileSync(new URL('../dist/flight.css',import.meta.url),'utf8')
  assert.match(src,/if\(s\.preparing\)\{[\s\S]*?flightModels\.render\(s,g,v,innerWidth,innerHeight\)[\s\S]*?notePreparationDraw/)
  assert.match(src,/sceneryFence=beginVisualFence\(swiss.renderer\)/)
  assert.match(src,/\$\('skipTiles'\)\.onclick=\(\)=>home\(\)/)
  assert.doesNotMatch(src,/s\.waitUntil|skipTiles'\)\.onclick=enterSwissFlight/)
- assert.match(html,/id="skipTiles">Return to menu/)
- assert.match(css,/center\/cover #07131f/)
+ assert.match(html,/id="skipTiles">Cancel/)
+ assert.doesNotMatch(html,/Flight preparation|Fly now|id="approach"/i)
+ assert.match(src,/menu'\).hidden=!warming/)
+ assert.match(css,/#menu\.warming/)
 })
 
 test('rolling photo image uploads and fades actually settle before the preparation gate',async()=>{

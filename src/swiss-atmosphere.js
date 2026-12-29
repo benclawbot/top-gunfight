@@ -32,6 +32,7 @@ export function createSwissAtmosphere(scene,renderer,skyUrl='sky.png'){
   let shadowRevision=0,shadeTex=null
   const origin={value:new THREE.Vector3()},shadowMap={value:null},wrapped=new WeakSet()
   const lake=makeLemanWater()
+  lake.uniforms.lemanSky={value:panorama}
   function shadeModel(root){
     root?.traverse?.(obj=>{
       const mats=Array.isArray(obj.material)?obj.material:[obj.material]
@@ -46,7 +47,7 @@ export function createSwissAtmosphere(scene,renderer,skyUrl='sky.png'){
           Object.assign(shader.uniforms,lake.uniforms);
           shader.vertexShader='varying vec3 cloudGroundWS;\n'+shader.vertexShader.replace('#include <project_vertex>',
             '#include <project_vertex>\n cloudGroundWS=(modelMatrix*vec4(transformed,1.)).xyz;')
-          shader.fragmentShader='varying vec3 cloudGroundWS;\n'+GROUND_SHADOW_GLSL+'\n'+LEMAN_WATER_GLSL+'\n'+shader.fragmentShader.replace('#include <opaque_fragment>',
+          shader.fragmentShader='varying vec3 cloudGroundWS;\n'+GROUND_SHADOW_GLSL+'\n'+SKY_COMMON+LEMAN_WATER_GLSL+'\n'+shader.fragmentShader.replace('#include <opaque_fragment>',
             'outgoingLight=lemanWaterColor(outgoingLight,cloudGroundWS,cameraPosition);\noutgoingLight*=weatherGroundShade(cloudGroundWS);\n#include <opaque_fragment>')
         }
         // Keep overlay material's own shader key, never alias with unmodified material.
@@ -91,7 +92,7 @@ export function createSwissAtmosphere(scene,renderer,skyUrl='sky.png'){
       }
       for(let i=count;i<slots.length;i++)slots[i].visible=false
     },
-    dispose(){scene.remove(sky);sky.geometry.dispose();skyMaterial.dispose();panorama.dispose();shadeTex?.dispose();lake.texture.dispose();geo.dispose();texture.dispose();
+    dispose(){scene.remove(sky);sky.geometry.dispose();skyMaterial.dispose();panorama.dispose();shadeTex?.dispose();lake.texture.dispose();lake.waves.dispose();geo.dispose();texture.dispose();
       for(const mesh of slots){scene.remove(mesh);mesh.material.dispose()}slots.length=0}
   }
 }

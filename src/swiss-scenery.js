@@ -32,6 +32,12 @@ const common=`
   h+=dot(h,h.yzx+33.33);
   return fract((h.x+h.y)*h.z);
  }
+ float weather(vec2 p){
+  vec2 i=floor(p),f=fract(p);
+  f=f*f*(3.-2.*f);
+  return mix(mix(randCell(i),randCell(i+vec2(1,0)),f.x),
+             mix(randCell(i+vec2(0,1)),randCell(i+1.),f.x),f.y);
+ }
  float band(float x,float width,float aa){
   return 1.-smoothstep(width-aa,width+aa,abs(x));
  }
@@ -47,11 +53,16 @@ const buildings=(scanned,palette)=>`
  vec2 ground=worldPoint.xz;
  vec2 along=abs(face.x)>abs(face.z)?vec2(0.,1.):vec2(1.,0.);
  vec2 uv=vec2(dot(ground,along),y);
- float seed=.5+.32*sin(ground.x*.047+ground.y*.051)+.17*cos(ground.x*.18-ground.y*.074);
+ float seed=weather(ground*.026);
+ float age=weather(uv*vec2(.45,.23));
+ float closeUp=1.-smoothstep(.12,1.1,footprint);
  float detail=1.-smoothstep(1.,7.,footprint);
  vec3 stucco=mix(vec3(.26,.245,.213),vec3(.66,.615,.52),seed);
  ${scanned?'stucco*=scanDetail(uv/2.3,2.,scanWeight(footprint,.18,1.15));':''}
  ${palette?'stucco=scanFacadePalette(stucco,uv,ground,footprint,roof);':''}
+ float timber=smoothstep(.69,.89,seed);
+ stucco=mix(stucco,vec3(.214,.119,.069),timber);
+ stucco*=1.+closeUp*(.23*(age-.5)-timber*.16*band(fract(y*4.)-.5,.04,.035));
  vec2 repeatUV=uv/vec2(3.45,3.12);
  vec2 f=fract(repeatUV)-.5;
  float pane=randCell(floor(repeatUV));
@@ -59,12 +70,17 @@ const buildings=(scanned,palette)=>`
  float frame=band(f.x,.287,aa)*band(f.y,.325,aa);
  float window=band(f.x,.245,aa)*band(f.y,.261,aa);
  vec3 glass=mix(vec3(.017,.036,.053),vec3(.18,.246,.307),pane*pane);
+ glass=mix(glass,stucco*.65,step(.77,pane)*smoothstep(.06,.09,f.y+pane-.84));
+ glass*=.7+.3*smoothstep(-.27,.12,-f.y);
  vec3 wall=mix(stucco,vec3(.125,.11,.1),frame);
  wall=mix(wall,glass,window*(1.-band(f.x,.014,aa)));
+ float shutters=band(abs(f.x)-.369,.071,aa)*band(f.y,.29,aa);
+ wall=mix(wall,vec3(.034,.082,.071),shutters*closeUp*smoothstep(.38,.55,seed));
  wall*=1.-.3*band(f.y+.31,.025,aa);
  wall=mix(stucco*.75,wall,detail);
  vec3 shingles=mix(vec3(.074,.085,.109),vec3(.32,.096,.046),smoothstep(.32,.72,seed));
  if(face.y>.982)shingles=mix(vec3(.092,.115,.13),vec3(.31,.295,.265),.5+.5*sin(y*2.));
+ shingles*=mix(vec3(.78,.81,.88),vec3(1.14,1.06,.94),weather(ground*.16));
  vec2 tile=ground*vec2(2.8,4.);
  float seams=band(fract(tile.y)-.5,.042,.038);
  shingles*=1.+(.18*(randCell(floor(tile))-.5)-.26*seams)*(1.-smoothstep(.12,.65,footprint));
@@ -82,10 +98,15 @@ const buildings=(scanned,palette)=>`
 `
 const trees=`
  vec2 cell=floor(worldPoint.xz/6.);
- float noise=randCell(cell);
+ float noise=weather(worldPoint.xz*.048);
+ vec2 crown=worldPoint.xz+worldPoint.y*vec2(.41,.58);
+ float fleck=weather(crown*1.45);
+ float nearLeaf=1.-smoothstep(.23,1.6,length(fwidth(crown)));
  vec3 leaf=mix(vec3(.017,.039,.024),vec3(.072,.116,.045),noise);
+ leaf*=.68+.61*weather(crown*.32)+nearLeaf*.46*(fleck-.5);
  vec3 n=normalize(cross(dFdx(worldPoint),dFdy(worldPoint)));
  float sun=max(dot(n,normalize(vec3(.754,.592,-.283))),0.);
+ leaf+=vec3(.038,.049,.008)*max(n.y,0.)*noise;
  diffuseColor.rgb=leaf*(vec3(.57,.67,.76)+vec3(1.04,.99,.79)*sun);
 `
 

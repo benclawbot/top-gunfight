@@ -71,7 +71,7 @@ function refresh(){
  $('load').classList.toggle('ready',loaded&&!waiting)
  $('load').textContent=waiting?'Loading…':loaded?'READY':'Preparing flight…'
  touch=pr.touch==='On'||pr.touch==='Auto'&&(matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0)
- $('approach').hidden=state!=='fly'||!s?.preparing
+ $('streamStrip').hidden=state!=='fly'||!s?.preparing
  $('touch').hidden=!touch||state!=='fly'||pr.clean||!!s?.preparing
  $('bar').hidden=(state!=='fly'||pr.clean)&&state!=='replay';$('bar').classList.toggle('replaying',state==='replay')
  $('flare').hidden=$('missile').hidden=!!(s?.cfg.rules??pr.rules)
@@ -80,7 +80,10 @@ function refresh(){
  $('gear').classList.toggle('on',!!s?.a.gear)
  $('nextTarget').hidden=state!=='fly'||!s?.cfg.missionId||(s?.missionTotal||0)<2
  $('menu').inert=state!=='menu'
- $('menu').hidden=state!=='menu'&&!(state==='modal'&&backTo==='menu')
+ const warming=state==='fly'&&!!s?.preparing
+ $('menu').inert=warming
+ $('menu').classList.toggle('warming',warming)
+ $('menu').hidden=!warming&&state!=='menu'&&!(state==='modal'&&backTo==='menu')
  $('modal').hidden=!['modal','end'].includes(state)
  $('world').hidden=$('hud').hidden=!$('menu').hidden
  const chrome=$('flightChrome'),quiet=pr.clean||!['fly','replay'].includes(state)
@@ -148,7 +151,6 @@ function fly(reset=true){
   $('retryTiles').hidden=true
   $('sceneryProgress').value=0
   $('sceneryStatus').textContent='Preparing initial scenery…'
-  $('baseName').textContent=(s.runway||SWISS_AIRFIELDS[pr.fieldId]).name
   for(const actor of [s.a,...s.bogeys])flightModels.ensureAirframe(actor.modelId)
  }
  if(s.cfg.entry===2)g.chase=true
@@ -163,7 +165,7 @@ function enterSwissFlight(){
  if(!s?.preparing)return
  s.preparing=false
  sceneryFence?.dispose();sceneryFence=null;sceneryGate=null
- $('approach').hidden=true
+ $('streamStrip').hidden=true
  clear();refresh()
  if(s.runway)s.tip('LAUNCH   /   '+s.mission.title.toUpperCase(),2.4)
  prev=now()
@@ -306,7 +308,7 @@ addEventListener('keydown',e=>{
  if(state==='menu'||state==='modal'||state==='end'){
  if(page==='choose'&&['ArrowUp','ArrowDown'].includes(e.code)){e.preventDefault();focus=document.activeElement;navigate(e.code==='ArrowUp'?'prev':'next');return}
  if(e.code==='Escape'&&state!=='menu')back();return}
- if(s?.preparing){if(e.code==='Tab'||(e.target?.closest?.('#approach button')&&['Enter','Space'].includes(e.code)))return;e.preventDefault();if(e.code==='Escape')home();return}
+ if(s?.preparing){if(e.code==='Tab'||(e.target?.closest?.('#streamStrip button')&&['Enter','Space'].includes(e.code)))return;e.preventDefault();if(e.code==='Escape')home();return}
  e.preventDefault();keys[e.code]=true
  if(!e.repeat&&binds[e.code])act(binds[e.code])})
 addEventListener('keyup',e=>keys[e.code]=false)
@@ -354,7 +356,7 @@ function draw(forcePreparationPaint=false){
  const originalStores=new Set((s.cfg.loadout||[]).filter(item=>item.store&&flightModels.hasStore(item.store.id)).map(item=>item.store.id))
  let v=view.render(s,g,{...pr,...profile(),originalAirframes,originalStores,originalCockpit:false},innerWidth,innerHeight,q)
  if(s.preparing){
-  // Render the actual selected scene/model beneath the opaque loading cover,
+  // Render the actual selected scene/model behind the existing hangar,
   // amortizing shader/texture upload instead of exposing the first draw.
   if(view.terrainReady&&(forcePreparationPaint||now()-lastPreparationPaint>=90)){
    const submitted=view.renderer?.info?.render?.frame

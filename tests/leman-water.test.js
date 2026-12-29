@@ -27,6 +27,11 @@ test('one red-channel texture, mipmapped and fixed to geographic world coordinat
   assert.deepEqual(uniforms.lemanBounds.value.toArray(),info.bounds)
   assert.match(LEMAN_WATER_GLSL,/ws\.xz-lemanBounds\.xy/)
   assert.match(LEMAN_WATER_GLSL,/return mix\(base,water,cover\)/)
+  const waves=uniforms.lemanSlopes.value
+  assert.equal(waves.wrapS,THREE.RepeatWrapping)
+  assert.equal(waves.generateMipmaps,true)
+  assert.equal(waves.image.data.length,256*256*2)
+  waves.dispose()
   texture.dispose()
 })
 test('real terrain material chains overlay, lake and shared cloud lighting; no geometry edits',()=>{

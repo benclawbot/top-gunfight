@@ -26,12 +26,35 @@ export function makeLemanWater(){
   texture.magFilter=THREE.LinearFilter
   texture.generateMipmaps=true
   texture.needsUpdate=true
-  return {texture,uniforms:{lemanMask:{value:texture},lemanBounds:{value:new THREE.Vector4(...bounds)},lemanTime:{value:0}}}
+  // Periodic central differences give two correlated slopes. Mipmaps
+  // integrate subpixel chop instead of letting highlights flicker at speed.
+  const size=256, heights=new Float32Array(size*size)
+  let seed=517
+  for(let i=0;i<heights.length;i++){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0
+    heights[i]=seed/4294967296
+  }
+  const at=(x,y)=>heights[(x&255)+256*(y&255)]
+  const slopes=new Uint8Array(size*size*2)
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const i=2*(x+size*y)
+    slopes[i]=Math.round(127.5*(1+at(x+1,y)-at(x-1,y)))
+    slopes[i+1]=Math.round(127.5*(1+at(x,y+1)-at(x,y-1)))
+  }
+  const waves=new THREE.DataTexture(slopes,size,size,THREE.RGFormat)
+  waves.wrapS=waves.wrapT=THREE.RepeatWrapping
+  waves.magFilter=THREE.LinearFilter
+  waves.minFilter=THREE.LinearMipmapLinearFilter
+  waves.generateMipmaps=waves.needsUpdate=true
+  return {texture,waves,uniforms:{lemanSlopes:{value:waves},lemanMask:{value:texture},lemanBounds:{value:new THREE.Vector4(...bounds)},lemanTime:{value:0}}}
 }
 // Uniform lake treatment is applied after satellite color and underlying surface lighting.
 // No per-tile color or normal enters deep water; feathering preserves the true shoreline.
 export const LEMAN_WATER_GLSL=`
-uniform sampler2D lemanMask;
+uniform sampler2D lemanMask,lemanSlopes,lemanSky;
+vec2 lakeSlope(vec2 p){
+  return texture(lemanSlopes,p/256.).rg*2.-1.;
+}
 uniform vec4 lemanBounds;
 uniform float lemanTime;
 vec3 lemanWaterColor(vec3 base,vec3 ws,vec3 eye){
@@ -40,20 +63,30 @@ vec3 lemanWaterColor(vec3 base,vec3 ws,vec3 eye){
   float edge=texture(lemanMask,uv).r;
   if(edge<=.005)return base;
   float cover=smoothstep(.02,.86,edge);
-  float shore=1.-smoothstep(.58,.99,edge);
-  vec3 viewDir=normalize(eye-ws);
-  float fresnel=.035+.78*pow(1.-clamp(viewDir.y,0.,1.),4.);
-  // Analytic low-amplitude ripples use metre-scale coordinates and fade with distance.
-  vec2 p=ws.xz;
-  float phase1=dot(p,vec2(.103,.071))+lemanTime*1.14;
-  float phase2=dot(p,vec2(-.047,.139))-lemanTime*.74;
-  float waves=(sin(phase1)+.55*sin(phase2))*.012
-    *(1.-smoothstep(1200.,6500.,length(eye-ws)));
-  float broad=sin(dot(p,vec2(.0016,.0021)))*sin(dot(p,vec2(-.0011,.0031)));
-  vec3 deep=vec3(.023,.080,.126)*(1.+.045*broad+waves);
-  vec3 shallows=vec3(.035,.144,.162);
-  vec3 reflectedSky=vec3(.095,.205,.315);
-  vec3 water=mix(mix(deep,shallows,shore*.7),reflectedSky,fresnel);
+  vec3 V=normalize(eye-ws);
+  vec3 up=normalize(vec3(ws.x,6371000.,ws.z));
+  mat2 wind=mat2(.8,-.6,.6,.8);
+  vec2 p=wind*ws.xz;
+  float t=lemanTime;
+  vec2 gust=lakeSlope(p/vec2(145.,330.)+vec2(.021*t,0.));
+  vec2 q=p+gust*12.;
+  vec2 s=lakeSlope(q/vec2(19.,54.)-vec2(.22*t,0.))*.085;
+  s+=lakeSlope(q/vec2(4.1,13.)-vec2(.71*t,.04*t))*.14;
+  s+=lakeSlope(wind*q/vec2(1.25,2.85)-vec2(1.27*t,.31*t))*.145;
+  s+=lakeSlope(q/vec2(.32,.83)-vec2(2.3*t,-.24*t))*.11;
+  s=(s*vec2(1.,.64)*(1.+.56*gust.x))*wind;
+  vec3 N=normalize(up+vec3(s.x,0.,s.y));
+  vec3 R=reflect(-V,N);
+  float facing=clamp(dot(N,V),0.,1.);
+  float fresnel=.021+.78*pow(1.-facing,5.);
+  vec3 sky=visualSkyBase(R,lemanSky,ws.y);
+  vec3 reflected=mix(vec3(.045,.103,.132),sky*sky,smoothstep(-.06,.14,dot(R,up)));
+  float shallow=1.-smoothstep(.52,.995,textureLod(lemanMask,uv,3.2).r);
+  vec3 body=mix(vec3(.006,.059,.088),vec3(.028,.22,.205),shallow);
+  body*=1.+.25*gust.y+.7*s.x;
+  float sun=clamp(dot(R,normalize(visualSun)),0.,1.);
+  float sparkle=pow(sun,950.)*3.8+pow(sun,90.)*.19;
+  vec3 water=mix(body,reflected,fresnel)+vec3(1.,.91,.73)*sparkle;
   return mix(base,water,cover);
 }
 `

@@ -44,7 +44,7 @@ Drag the aircraft to inspect it from any angle. Double-click to restore the star
 
 Press **C** to switch between the cockpit and the chase camera. The two shared cockpit layouts have curved instrument panels, live instruments and radar. They represent the game's two cockpit families. Chase view keeps speed, altitude, load, throttle and fuel on the left, with weapons and countermeasures on the right. Hold **R** past full military power to see the afterburners or use **Left Shift**. **U** hides the HUD.
 
-Swiss flights stream scenery at startup for up to fourteen seconds. Choose **Fly now** to start sooner. Detail continues to arrive in flight and depends on the network and GPU. Swiss clouds share the island's 3D density field. Sunlight through those volumes casts moving shadows across the streamed terrain.
+Detail continues to arrive in flight and depends on the network and GPU. Swiss clouds share the island's 3D density field. Sunlight through those volumes casts moving shadows across the streamed terrain.
 
 | Cockpit | Afterburners over the island |
 |---|---|
@@ -73,9 +73,15 @@ The menu and simulator share `src/setup.js`. The catalog in `src/missions.js` an
 
 The hosted Site includes the supplied models. The GitHub checkout keeps the manifest and excludes the large model chunks. To reproduce all aircraft visuals, run `node scripts/pack-models.mjs /path/to/original-glbs` with the ten supplied files before building. Without the pack, the island uses built-in models, Swiss aircraft visuals are incomplete and the optional model integrity test skips.
 
-## V28 — Preload the actual visible scenery
+## V41 · Swiss flight
 
-Swiss flight preparation no longer releases an incomplete view after a fixed timeout or a controller/keyboard input. Terrain coverage is sampled across the downward portions of the selected rendering camera while the scenery queues settle. The visible building and vegetation fades and local photography uploads/blends finish behind an opaque loading screen. The complete scene is actually drawn under that cover, then a nonblocking graphics fence is polled before the view is revealed. The player may return to the menu or retry scenery if the connection or graphics work takes too long; there is no incomplete-world auto-start. The covered preparation stage is scoped to the selected view, not a download of all Switzerland.
+The hangar stays visible while the selected view loads. A compact progress strip replaces the setup controls. Flight starts automatically when the terrain, nearby imagery, buildings, vegetation and first GPU frame are ready. Cancel or retry if streaming stalls.
+
+High Detail raises the Swiss render resolution within a pixel budget. Below 540 m above ground, desktop clients request a rolling 6 × 6 window of zoom 18 aerial tiles. The previous layers stay visible while these arrive. Timber, weathered roof colors, shutters and canopy shading are procedural approximations on the streamed geometry.
+
+Lake Geneva uses a shoreline mask with animated wind ripples, sky reflections, sun glints and a shallow-water tint. The tint estimates proximity to shore, not surveyed depth.
+
+[Isolated WebGL lake shader preview](docs/lake-shader.jpg) · The preview uses a flat test surface without streamed terrain.
 
 Distant decorative meshes also use a depth-writing, opaque screen-door fade toward the existing orthophoto before their finite visual range clips them. This reduces the sharp border between rendered detail and aerial imagery without thinning near scenery. Terrain geometry, world camera, source assets and game mechanics are unchanged.
 

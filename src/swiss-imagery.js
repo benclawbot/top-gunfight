@@ -7,7 +7,7 @@ import {swissTilePoint} from './switzerland.js'
 // Sparse updates upload only the changed layers. Each slot is tagged with its
 // absolute XYZ address, so stale network responses cannot texture another town.
 export function groundPhotos(terrain,url,mobile,scanned,baked=null){
- const side=mobile?5:8, count=side*side*2
+ const side=mobile?5:8, close=mobile?0:6, count=side*side*2+close*close
  const bytes=256*256*4
  const pixels=new Uint8Array(count*bytes)
  const tiles=new THREE.DataArrayTexture(pixels,256,256,count)
@@ -28,7 +28,7 @@ export function groundPhotos(terrain,url,mobile,scanned,baked=null){
  canvas.width=canvas.height=256
  const ctx=canvas.getContext('2d',{willReadFrequently:true})
  const pending=new Map(),failed=new Map(),changes=new Set()
- const mod=n=>((n%side)+side)%side
+ const mod=(n,width)=>((n%width)+width)%width
  let wanted=new Map(),queued=[],lastUpload=-1,lastRequest=-1
  let paused=false,low=false
  async function load({key,x,y,z,slot}){
@@ -88,20 +88,21 @@ export function groundPhotos(terrain,url,mobile,scanned,baked=null){
   }
   const dir=new THREE.Vector2(-forward.x,-forward.z).normalize()
   wanted=new Map();queued=[]
-  for(let layer=0;layer<2;layer++){
+  for(let layer=0;layer<(close&&agl<540?3:2);layer++){
    if(layer===1&&agl>1850)continue
-   const z=layer===1?(low?17:16):15,scale=2**(16-z)
+   const span=layer===2?close:side
+   const z=layer===2?18:layer===1?(low?17:16):15,scale=2**(16-z)
    const lead=mobile?1.1:2.25
    const cx=Math.floor(u/scale+dir.x*lead),cy=Math.floor(v/scale+dir.y*lead)
-   const r=Math.floor(side/2)
-   for(let i=-r;i<side-r;i++)for(let j=-r;j<side-r;j++){
+   const r=Math.floor(span/2)
+   for(let i=-r;i<span-r;i++)for(let j=-r;j<span-r;j++){
     const x=cx+i,y=cy+j,key=z+'/'+x+'/'+y
     const n=2**z
     if((x+1)/n<185.9/360||x/n>190.5/360||(y+1)/n<.348||y/n>.358)continue
-    const slot=mod(x)+side*mod(y)+layer*side*side
+    const slot=mod(x,span)+span*mod(y,span)+layer*side*side
     wanted.set(slot,key)
     if((table[4*slot]===x&&table[4*slot+1]===y)||pending.has(key)||failed.has(key))continue
-    const priority=Math.hypot(i,j)+(layer===1&&agl<950?0:.9)
+    const priority=Math.hypot(i,j)+(layer===2?.3:layer===1&&agl<950?0:.9)
     queued.push({key,x,y,z,slot,priority})
    }
   }
@@ -133,8 +134,9 @@ export function groundPhotos(terrain,url,mobile,scanned,baked=null){
        vec2 start=tileOrigin/scale;
        vec2 t=fract(start)+offset/scale;
        vec2 tile=floor(start)+floor(t);
-       vec2 slot=mod(tile,${side}.);
-       float index=dot(slot,vec2(1.,${side}.))+layer*${side*side}.;
+       float span=layer>1.5?6.:${side}.;
+       vec2 slot=mod(tile,span);
+       float index=dot(slot,vec2(1.,span))+layer*${side*side}.;
        vec4 tag=texelFetch(addresses,ivec2(int(index),0),0);
        vec2 dx=dFdx(t),dy=dFdy(t);
        if(amount<.001||tag.w<.5||any(notEqual(tag.xy,tile)))return base;
@@ -149,6 +151,7 @@ export function groundPhotos(terrain,url,mobile,scanned,baked=null){
        diffuseColor.rgb=ortho(rgbPhoto,uvPhoto,innerScale,1.,1.-smoothstep(1420.,2370.,meters/innerScale));
        ${baked?BAKED_SWISS_COLOR:''}
        ${scanned?'diffuseColor.rgb=scannedGround(diffuseColor.rgb,photoPosition);':''}
+       ${mobile?'':'diffuseColor.rgb=ortho(diffuseColor.rgb,uvPhoto,.25,2.,1.-smoothstep(270.,510.,meters));'}
        #include <alphamap_fragment>`)
    }
    material.needsUpdate=true

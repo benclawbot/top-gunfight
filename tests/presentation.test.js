@@ -52,7 +52,7 @@ test('Swiss panel coordinates follow aircraft attitude and match the mesh',()=>{
  const scene=new THREE.Scene(),update=alpineCockpit(scene,{panelTexture:()=>({w:1,h:1,data:new Uint8Array(4)})})
  const actor={p:new THREE.Vector3(1200,3000,-1000),q:new THREE.Quaternion().setFromEuler(new THREE.Euler(.1,.51,-1)),type:1}
  const project=update(actor,false,p=>p)
- const panel=scene.children[0]
+ const panel=scene.children.find(mesh=>mesh.material.isMeshBasicMaterial)
  scene.updateMatrixWorld()
  const {position,uv}=panel.geometry.attributes
  for(const i of [0,80,501,911]){

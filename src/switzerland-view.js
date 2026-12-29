@@ -270,7 +270,13 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
   const render = (state, gaze, prefs, width, height, quality = 1) => {
     viewUpdated=true
     streaming.beginFrame()
-    const ratio = Math.min((devicePixelRatio || 1) * quality, device === 'mobile' ? 1.1 : 1.65)
+    const mobile = device === 'mobile'
+    const high = prefs.quality === 2
+    const density = (devicePixelRatio || 1) * quality
+    const target = high ? Math.max(mobile ? 1.25 : 1.5, density)
+      : !mobile && prefs.quality !== 1 ? Math.max(1.12 * quality, density) : density
+    const budget = Math.sqrt((mobile ? 3000000 : 8400000) / Math.max(1,width*height))
+    const ratio = Math.min(target, budget, high ? (mobile ? 1.5 : 2) : (mobile ? 1.1 : 1.65))
     if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio)
     if (canvas.width !== Math.floor(width*ratio) || canvas.height !== Math.floor(height*ratio)) renderer.setSize(width, height, false)
     camera.aspect = width / Math.max(1, height)

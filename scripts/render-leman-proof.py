@@ -7,7 +7,7 @@ from PIL import Image, ImageDraw
 import numpy as np
 from pathlib import Path
 source=json.loads(subprocess.check_output(['node','--input-type=module','-e',
- "import {LEMAN_WATER_GLSL,decodeLemanMask,lemanMaskInfo} from './src/leman-water.js';console.log(JSON.stringify({glsl:LEMAN_WATER_GLSL,info:lemanMaskInfo,data:Buffer.from(decodeLemanMask()).toString('base64')}))"],text=True))
+ "import {SKY_COMMON} from './src/cloud-volume.js';import {makeLemanWater,LEMAN_WATER_GLSL,decodeLemanMask,lemanMaskInfo} from './src/leman-water.js';console.log(JSON.stringify({glsl:SKY_COMMON+LEMAN_WATER_GLSL,slopes:Buffer.from(makeLemanWater().waves.image.data).toString('base64'),info:lemanMaskInfo,data:Buffer.from(decodeLemanMask()).toString('base64')}))"],text=True))
 import base64
 mask=base64.b64decode(source['data']);meta=source['info']
 EGL=ct.CDLL('libEGL.so.1');GL=ct.CDLL('libGLESv2.so.2')
@@ -60,6 +60,14 @@ G('PixelStorei',None,U,I)(0xcf5,1)
 G('TexImage2D',None,U,I,I,I,I,I,U,U,P)(0x0de1,0,0x8229,meta['width'],meta['height'],0,0x1903,0x1401,mask)
 G('GenerateMipmap',None,U)(0x0de1)
 G('Uniform1i',None,I,I)(loc(p,b'lemanMask'),0);G('Uniform4f',None,I,F,F,F,F)(loc(p,b'lemanBounds'),*meta['bounds'])
+for unit,name,w,h,data,fmt,channels in [
+    (1,b'lemanSlopes',256,256,base64.b64decode(source['slopes']),0x822b,0x8227),
+    (2,b'lemanSky',1,1,bytes([60]),0x8229,0x1903)]:
+    G('ActiveTexture',None,U)(0x84c0+unit)
+    tex=U();G('GenTextures',None,I,ptr(U))(1,ct.byref(tex));G('BindTexture',None,U,U)(0x0de1,tex)
+    G('TexImage2D',None,U,I,I,I,I,I,U,U,P)(0x0de1,0,fmt,w,h,0,channels,0x1401,data)
+    G('GenerateMipmap',None,U)(0x0de1)
+    G('Uniform1i',None,I,I)(loc(p,name),unit)
 G('Uniform1f',None,I,F)(loc(p,b'lemanTime'),0.);G('Viewport',None,I,I,I,I)(0,0,W,H)
 def render(variant):
     G('Uniform1i',None,I,I)(loc(p,b'variant'),variant)

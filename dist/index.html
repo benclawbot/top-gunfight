@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#031023"><title>Top Gunfight</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='red' d='M1 7h30L16 29z'/%3E%3Cpath fill='white' d='M16 1l4 14 11 6-12-1v9h-6v-9L1 21l11-6z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=29"><link rel="stylesheet" href="flight.css?v=29"></head><body>
+<link rel="stylesheet" href="style.css?v=41"><link rel="stylesheet" href="flight.css?v=41"></head><body>
 <div id="world"></div><canvas id="hud"></canvas>
 <main id="menu">
 <div id="vista"></div>
@@ -34,13 +34,11 @@
  </div>
 </section>
 </main>
-<section id="approach" hidden>
- <div><small>Switzerland &nbsp; / &nbsp; Flight preparation</small>
- <h2 id="baseName"></h2>
- <span id="sceneryStatus" role="status">Preparing terrain and imagery · © swisstopo</span>
+<aside id="streamStrip" hidden>
+ <div><span id="sceneryStatus" role="status">Preparing terrain and imagery · © swisstopo</span>
  <progress id="sceneryProgress" max="3" value="0" aria-label="Scenery preparation stages"></progress>
- <button id="retryTiles" hidden>Retry scenery</button><button id="skipTiles">Return to menu</button></div>
-</section>
+ <button id="retryTiles" hidden>Retry scenery</button><button id="skipTiles">Cancel</button></div>
+</aside>
 <div id="flightChrome" hidden>
   <div class="flight-topline">
     <nav id="bar" aria-label="Flight controls" hidden><button id="pause" aria-label="Pause"><i class="pause-glyph" aria-hidden="true"></i></button><button id="cam">CHASE</button><button id="lock">LOCK</button><button id="eye">TRACK</button><button id="fs" aria-label="Fullscreen"><i class="screen-glyph" aria-hidden="true"></i></button></nav>
@@ -64,4 +62,4 @@
 <div id="modal" hidden><article id="card" role="dialog" aria-modal="true" aria-label="Flight menu"></article></div>
 <div id="error" hidden></div>
 <script>window.onerror=function(m,s,l){let e=document.getElementById('error');e.hidden=false;e.textContent=m+' · '+l};window.onunhandledrejection=e=>onerror(String(e.reason),'',0)</script>
-<script defer src="game.js?v=38"></script></body></html>
+<script defer src="game.js?v=41"></script></body></html>

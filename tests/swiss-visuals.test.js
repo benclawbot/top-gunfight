@@ -47,6 +47,7 @@ test('photo selection follows altitude, limits concurrent requests and aborts on
    photos.update(new THREE.Vector3().copy(point),new THREE.Vector3(0,0,1),alt)
    assert.ok(calls.length>0&&calls.length<=6)
    assert.ok(calls.some(c=>c.url.includes('/'+zoom+'/')))
+   assert.equal(calls.some(c=>c.url.includes('/18/')),alt===150)
    photos.dispose()
    assert.ok(calls.every(c=>c.signal.aborted))
   }
