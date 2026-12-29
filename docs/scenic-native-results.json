@@ -1,0 +1,56 @@
+{
+  "errors": [],
+  "requests": [
+    "/scenic/index.html",
+    "/scenic/scenic.js",
+    "/scenic/scene.json",
+    "/scenic/ground.u16",
+    "/scenic/aerial.webp",
+    "/scenic/sky.webp",
+    "/scenic/wall-diff.webp",
+    "/scenic/wall-nor_gl.webp",
+    "/scenic/roof-tiles-diff.webp",
+    "/scenic/roof-tiles-nor_gl.webp",
+    "/scenic/roof-slate-diff.webp",
+    "/scenic/roof-slate-nor_gl.webp",
+    "/scenic/leaves.png",
+    "/scenic/bark.webp"
+  ],
+  "results": [
+    {
+      "ready": true,
+      "mode": "fly",
+      "buildings": 146,
+      "trees": 7206,
+      "triangles": 267676,
+      "calls": 29,
+      "fps": 3.1033412640943423
+    },
+    {
+      "ready": true,
+      "mode": "close",
+      "buildings": 146,
+      "trees": 7206,
+      "triangles": 245906,
+      "calls": 25
+    },
+    {
+      "ready": true,
+      "mode": "overview",
+      "buildings": 146,
+      "trees": 7206,
+      "triangles": 379580,
+      "calls": 46
+    },
+    {
+      "ready": true,
+      "mode": "close",
+      "buildings": 146,
+      "trees": 7206,
+      "triangles": 238426,
+      "calls": 23
+    }
+  ],
+  "renderer": "Chromium WebGL software renderer; no physical GPU FPS claim",
+  "note": "The settled orbit view is on-demand and RAF cadence does not represent rendered FPS. The sustained flyover sample was about 3 FPS in the software-rendered environment, not a hardware benchmark."
+}

@@ -250,3 +250,7 @@ Visual references include the [DCS volumetric weather paper](https://www.digital
 Two original ImageGen decorative cabin plates replace the narrow photographic panel in Swiss Free Flight. The wider artwork extends the side consoles and canopy rails, preserves the existing visual display registration, and retains the portrait lower-panel treatment. The magenta background is keyed out; the scenery remains rendered separately. Both plates settle before the initial view is revealed, with the original panel as a load-error fallback. Island artwork and gameplay are unchanged.
 
 The generated WebP assets are included in `dist/cockpits/`. The image preparation and native offscreen comparison scripts are in `scripts/`. The eight offscreen portrait/desktop/FOV comparisons use actual panel geometry with a synthetic background, not captured gameplay. Actual streamed Swiss flights and physical-device performance remain to be checked.
+
+### V35 — Swiss scenic-flight visual pilot
+
+The hangar now links to a standalone, noncombat [Swiss scenery viewer](https://top-gunfight.benclawbot.chatgpt.site/scenic/). A 2024 swissSURFACE3D rural square kilometre and SWISSIMAGE aerial imagery are baked into a coarse local decorative scene, with approximately 146 textured buildings and 7,206 canopy samples. The browser does not fetch the original LiDAR survey or connect this viewer to the game/mission runtime. The entire country **has not** been baked. See [the scenic pilot notes](docs/scenic-pilot.md).
