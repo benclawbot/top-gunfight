@@ -254,3 +254,7 @@ The generated WebP assets are included in `dist/cockpits/`. The image preparatio
 ### V35 — Swiss scenic-flight visual pilot
 
 The hangar now links to a standalone, noncombat [Swiss scenery viewer](https://top-gunfight.benclawbot.chatgpt.site/scenic/index.html?v=35). A 2024 swissSURFACE3D rural square kilometre and SWISSIMAGE aerial imagery are baked into a coarse local decorative scene, with approximately 146 textured buildings and 7,206 canopy samples. The browser does not fetch the original LiDAR survey or connect this viewer to the game/mission runtime. The entire country **has not** been baked. See [the scenic pilot notes](docs/scenic-pilot.md).
+
+### V36 — Eight-region Swiss scenic viewer
+
+[Open the civilian scenic viewer](https://top-gunfight.benclawbot.chatgpt.site/scenic/index.html?v=36) and select one of eight independently baked one-square-kilometre rural areas. The new locations span Lavaux, Appenzell, Schwyz, the Bernese Oberland, Valais, Ticino and Engadin, alongside Fribourg. Only the selected region's scenery is loaded; material textures are shared. Choose Balanced, High or Performance graphics and view the actual flyover FPS and resolution scale. The original game runtime is unchanged. See [V36 details](docs/scenic-regions-v36.md).

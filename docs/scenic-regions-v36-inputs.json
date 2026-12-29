@@ -1,0 +1,86 @@
+[
+  {
+    "id": "lavaux",
+    "sourceYear": 2025,
+    "points": 23578655,
+    "buildings": 122,
+    "trees": 5052,
+    "bytes": 744451,
+    "inputs": {
+      "lidar": "9311aec4f5818756a3b39ab1408e2429f37be5acd303d8d315aa99fc0d1732ab",
+      "aerial": "cfc1ed709ecdfd8e904bd149d32e7421d1faac68eccea9c9ed9b22e92cb64b48"
+    }
+  },
+  {
+    "id": "appenzell",
+    "sourceYear": 2024,
+    "points": 47403813,
+    "buildings": 95,
+    "trees": 2636,
+    "bytes": 481635,
+    "inputs": {
+      "lidar": "03637c777bfa3d7e225ee01a12f5c2c908591b4ba83e0ff032f4801c88301c57",
+      "aerial": "de07f51780634d28fcc4aef77b0c7384e6094cf869dfd4cc7e92bae9704b6f68"
+    }
+  },
+  {
+    "id": "schwyz",
+    "sourceYear": 2024,
+    "points": 34242050,
+    "buildings": 40,
+    "trees": 4971,
+    "bytes": 623606,
+    "inputs": {
+      "lidar": "d3f4face295afad07c3b7056ee6785888a4091b61c7829f5b5b1bf5b6f6c97ac",
+      "aerial": "4430b9438c9b28485cc980f046981b62c14409940c46746c5952fd6ae9cb8959"
+    }
+  },
+  {
+    "id": "oberland",
+    "sourceYear": 2022,
+    "points": 15940919,
+    "buildings": 52,
+    "trees": 9118,
+    "bytes": 843025,
+    "inputs": {
+      "lidar": "db754b82acabb19811fb62e1cf7a63b05fb39fb8439f2f86cbe9c168d5e5d5fa",
+      "aerial": "cb5a06cdf1a771b59b7026d91af9425bd04ae834f2efe49ce76243426748bf45"
+    }
+  },
+  {
+    "id": "valais",
+    "sourceYear": 2021,
+    "points": 24117067,
+    "buildings": 0,
+    "trees": 14732,
+    "bytes": 1232117,
+    "inputs": {
+      "lidar": "f855e8c24522316967d11a6f37edc57589decb806df2816c17749689f83ac506",
+      "aerial": "f65826ac50c2b9d29ea0df6feb1bc640bf788d41ec637b3c7435641dcfe45f96"
+    }
+  },
+  {
+    "id": "ticino",
+    "sourceYear": 2020,
+    "points": 5723877,
+    "buildings": 112,
+    "trees": 3079,
+    "bytes": 399958,
+    "inputs": {
+      "lidar": "a6ba65becfe67e3087b90238cb8b3a9eed887ea84ec50c8b7d7ac6e15aaacedf",
+      "aerial": "d61eec7ef9d5ee1254d1cf4ef64b6da400074dda889a787731b6ae93e059b10f"
+    }
+  },
+  {
+    "id": "engadin",
+    "sourceYear": 2020,
+    "points": 21262694,
+    "buildings": 65,
+    "trees": 8337,
+    "bytes": 824407,
+    "inputs": {
+      "lidar": "fb9548df4d23562ec082f35b4c8928fe0daff89f0bf070744a27b507e7cfa9df",
+      "aerial": "1621d0913735557ea4bd3e9cfc4e31497d354509dcaaf0c9edf99052f6e49869"
+    }
+  }
+]
