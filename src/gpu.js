@@ -1,5 +1,6 @@
 import {WAKE_SAMPLES} from './sim.js'
 import {makeWeather,skyPass,canopyRainPass} from './weather.js'
+import {SKY_COMMON} from './cloud-volume.js'
 import {postfx} from './post.js'
 // WebGL 2 pipeline sharing the same triangle lists and scene graph as the CPU path.
 const vs=`#version 300 es
@@ -67,29 +68,9 @@ float shade(vec3 p){
  vec2 uv=.5+(p.xz-p.y*vec2(1.27365,-.47804))/40000.;
  return textureLod(skyShade,uv,1.3).r*(1.-smoothstep(.46,.5,max(abs(uv.x-.5),abs(uv.y-.5))))*(1.-smoothstep(1850.,3050.,p.y));
 }
-vec3 skyColor(vec3 n){
- float u=.5+atan(n.x,-n.z)*.15915494,v=.948-.727*asin(clamp(n.y,-1.,1.));
- vec2 t=vec2(.015+u*.97,v);
- vec3 c=textureLod(skyTex,t,0.).rgb;
- if(u<.048||u>.952)c=mix(c,textureLod(skyTex,vec2(1.-t.x,v),0.).rgb,.5*sat(1.-min(u,1.-u)/.048));
- c=mix(c,vec3(.025,.19,.477),sat((.3-v)*4.5));
- // Thin high cirrus: world-direction noise, elongated by upper atmosphere wind.
- // Applied only above the horizon; no extra geometry or simulation changes.
- if(n.y>.035){
-   vec2 plane=n.xz/max(.07,n.y);
-   vec2 q=vec2(plane.x+.39*plane.y,plane.y-.17*plane.x);
-   float a=texture(noiseMap,q*vec2(.027,.082)+vec2(.22,.63)).r;
-   float b=texture(noiseMap,q*vec2(.056,.172)+vec2(.67,.17)).r;
-   float streak=smoothstep(.36,.74,a*.76+b*.24);
-   float layer=streak*.24*smoothstep(.035,.19,n.y)*(1.-smoothstep(.66,1.,n.y));
-   c=mix(c,vec3(.78,.85,.93),layer);
- }
- return c;
-}
-vec3 horizon(vec3 n){
- float facing=max(0.,dot(n,sun));
- return mix(vec3(.647,.816,.971),vec3(.999,.949,.858),.82*pow(facing,4.));
-}
+${SKY_COMMON}
+vec3 skyColor(vec3 n){return visualSkyBase(n,skyTex,height);}
+vec3 horizon(vec3 n){return visualHorizon(n);}
 vec3 mist(vec3 surface,vec3 n,float d){
  // Bluish skylight scatters at shorter distances than the warm solar haze.
  // Exponential atmosphere, denser near the ground with a gentle horizon transition.
@@ -142,11 +123,7 @@ void main(){
    float horizontal=length(n.xz*d);
    if(horizontal>12900.&&d<84000.)c+=vec3(.15,.128,.096)*pow(max(0.,dot(vec3(n.x,-n.y,n.z),sun)),27.)*exp(-.00004*d);
   }else{
-   c=skyColor(n);
-   c=mix(c,horizon(n),1.-smoothstep(.0,.053,n.y));
-   float l=max(0.,dot(n,sun));
-   c+=vec3(1.,.869,.65)*(.215*pow(l,15.)+.38*pow(l,211.)+1.37*pow(l,3890.));
-   c*=1.-.12*smoothstep(.18,.93,n.y)*smoothstep(2000.,7800.,height);
+   c=visualSky(n,skyTex,height);
   }
  }else if(mode==3){
   float d=length(ray),shadow=shade(pos);

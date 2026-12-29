@@ -4,7 +4,8 @@ Run: EGL_PLATFORM=surfaceless python3 scripts/check-weather-shaders.py
 """
 from ctypes import CDLL, CFUNCTYPE, POINTER, byref, c_char_p, c_int, c_uint, c_void_p, create_string_buffer
 from pathlib import Path
-import re
+import json, re, subprocess
+visual=json.loads(subprocess.check_output(["node","--input-type=module","-e","import {cloudVS,cloudFS,SKY_COMMON} from './src/cloud-volume.js';console.log(JSON.stringify({cloudVS,cloudFS,SKY_COMMON}));"],text=True))
 
 egl = CDLL("libEGL.so.1")
 gl = CDLL("libGLESv2.so.2")
@@ -40,7 +41,11 @@ def check(path,vertex,fragment):
     text=Path(path).read_text()
     program=newprog()
     for name,kind in [(vertex,0x8B31),(fragment,0x8B30)]:
-        src=re.search(r"const "+name+r"=`(.*?)`",text,re.S)[1].encode()
+        if name in ("cloudVS","cloudFS"):
+            code="#version 300 es\n"+visual[name]
+        else:
+            code=re.search(r"const "+name+r"=`(.*?)`",text,re.S)[1].replace("${SKY_COMMON}",visual["SKY_COMMON"])
+        src=code.encode()
         shader=create(kind); pointer=c_char_p(src)
         source(shader,1,byref(pointer),None);compile(shader)
         ok=I();getiv(shader,0x8B81,byref(ok))
@@ -53,6 +58,6 @@ def check(path,vertex,fragment):
         b=create_string_buffer(4096);proginfo(program,4096,None,b)
         raise AssertionError(b.value.decode())
     print(f"{vertex}/{fragment}: compiled and linked")
-check("src/weather.js","cloudVS","cloudFS")
+check("src/cloud-volume.js","cloudVS","cloudFS")
 check("src/weather.js","rainVS","rainFS")
 check("src/gpu.js","vs","fs")

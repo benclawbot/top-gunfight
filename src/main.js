@@ -60,6 +60,11 @@ function refresh(){
  $('menu').hidden=state!=='menu'&&!(state==='modal'&&backTo==='menu')
  $('modal').hidden=!['modal','end'].includes(state)
  $('world').hidden=$('hud').hidden=!$('menu').hidden
+ const chrome=$('flightChrome'),quiet=pr.clean||!['fly','replay'].includes(state)
+ chrome.hidden=!s||!$('menu').hidden||state==='end'
+ chrome.classList.toggle('quiet',quiet)
+ document.body.classList.toggle('flight-touch',!$('touch').hidden)
+
  const swissActive=!!s?.cfg?.switzerland&&state!=='menu'&&state!=='end'
  if(r?.canvas)r.canvas.hidden=swissActive
  if(swiss){if(swissActive)swiss.activate();else swiss.deactivate()}

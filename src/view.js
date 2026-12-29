@@ -411,7 +411,7 @@ export async function makeView(parent){
  if(!gpu)ctx.putImageData(pix,0,0)
  const cockpit=(u,v)=>{let x=(u-.5)*2.12,y=(.443-v)*1.193,d=.64-.24*x*x+(v>.53?.06:0)
  return project(vec(x*d,y*d,-d).applyMatrix4(eye))}
- return {project,cam,rot,external,cockpit,haze,front,ground,renderer:gpu?"WebGL":"Software"}
+ return {project,cam,rot,external,cockpit,usesPanelAtlas:!external&&!pr.originalCockpit,haze,front,ground,renderer:gpu?"WebGL":"Software"}
  }
  return {render,ground,get canvas(){return canvas},get gpu(){return gpu}}
 }

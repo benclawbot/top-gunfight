@@ -31,6 +31,14 @@ The menu and simulator share `src/setup.js`. The catalog in `src/missions.js` an
 
 The hosted Site includes the supplied models. The GitHub checkout keeps the manifest and excludes the large model chunks. To reproduce all aircraft visuals, run `node scripts/pack-models.mjs /path/to/original-glbs` with the ten supplied files before building. Without the pack, the island uses built-in models, Swiss aircraft visuals are incomplete and the optional model integrity test skips.
 
+## V21 — Cohesive atmosphere and cockpit presentation
+
+The island and Swiss map now share the same lit 3D cloud density and optical shader, world-anchored cloud shapes, cirrus and atmospheric color palette. Terrain receives cached cloud-shadow lighting; the Swiss shadow cache follows world coordinates without rebuilding each frame. No artwork from the reference simulator is included. The shared flight status layout keeps the map attribution, controls and readouts separate on narrow screens. Imported cockpits retain their original model geometry and no longer receive the fallback-only decorative instrument atlas.
+
+Visual reference: [DCS World volumetric weather white paper](https://www.digitalcombatsimulator.com/upload/medialibrary/4be/i4yclzs5ict5bkd1pe4bxrz0zqz1dffz/Volumetric_Weather_White_Paper.pdf). The arcade flight gameplay is unchanged.
+
+Validation: `node --test tests/weather.test.js tests/cloud-atmosphere.test.js tests/flight-presentation.test.js` and `EGL_PLATFORM=surfaceless python3 scripts/check-weather-shaders.py`. Native offscreen cloud views validate the graphics shaders; they are not screenshots of streamed Swiss gameplay. Physical-device frame rate and the complete Swiss WebGL view still require hardware validation.
+
 ## Graphics in V5 · Atmosphere
 
 V4 already included ray-integrated 3D cloud volumes on WebGL 2. V5 improves

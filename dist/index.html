@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#031023"><title>Top Gunfight</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='red' d='M1 7h30L16 29z'/%3E%3Cpath fill='white' d='M16 1l4 14 11 6-12-1v9h-6v-9L1 21l11-6z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=20"></head><body>
+<link rel="stylesheet" href="style.css?v=21"></head><body>
 <div id="world"></div><canvas id="hud"></canvas>
 <main id="menu">
 <picture><source media="(max-aspect-ratio: 1/1)" srcset="portrait.png"><img alt="Top Gunfight" src="hero.png"><canvas id="modelPreview" aria-hidden="true"></canvas></picture>
@@ -14,11 +14,27 @@
 <button id="fly" class="hot"><svg width="32" height="32" viewBox="0 0 30 30" fill="currentColor"><path d="M15 0l2 4 1 7 11 8v3l-11-3-1 6 4 3v2l-6-2-6 2v-2l4-3-1-6-11 3v-3l11-8 1-7z"/></svg><b>FLY</b></button></div>
 <div class="foot"><button id="manual">Controls</button><button id="prefs">Settings</button><button id="sound">Sound on</button><span id="load">Preparing flight…</span></div></section>
 </main>
-<nav id="bar" hidden><button id="pause" aria-label="Pause">Ⅱ</button><button id="cam">CHASE</button><button id="lock">LOCK</button><button id="eye">TRACK</button><button id="fs" aria-label="Fullscreen">⛶</button></nav>
+<div id="flightChrome" hidden>
+  <div class="flight-topline">
+    <nav id="bar" aria-label="Flight controls" hidden><button id="pause" aria-label="Pause"><i class="pause-glyph" aria-hidden="true"></i></button><button id="cam">CHASE</button><button id="lock">LOCK</button><button id="eye">TRACK</button><button id="fs" aria-label="Fullscreen"><i class="screen-glyph" aria-hidden="true"></i></button></nav>
+    <div id="sessionChip" class="flight-chip"><i aria-hidden="true"></i><span id="sessionText"></span></div>
+    <div class="flight-meta"><span id="terrainAttribution"></span><span id="hudPerformance" hidden></span></div>
+  </div>
+  <div id="flightLedger" aria-label="Flight status">
+    <div class="flight-vitals">
+      <span><small>SPD</small><b id="hudSpeed"></b><em>KT</em></span>
+      <span><small>ALT</small><b id="hudAlt"></b><em>FT</em></span>
+      <span><small>PWR</small><b id="hudPower"></b><em>%</em></span>
+      <span class="flight-att"><small>HDG</small><b id="hudHeading"></b></span>
+      <span class="flight-att"><small>LOAD</small><b id="hudLoad"></b><em>G</em></span>
+    </div>
+    <div class="flight-state"><span id="hudState"></span><span id="hudZoom" hidden></span></div>
+  </div>
+</div>
 <section id="touch" hidden>
 <div id="left" class="stick"><i></i><span>FLIGHT</span></div><div id="right" class="stick"><i></i><span>LOOK</span></div>
 <div id="power"><i></i><span>THR</span></div><button id="gun">GUN</button><button id="missile">MSL</button><button id="flare">FLARE</button><button id="bomb" hidden>BOMB</button><button id="gear" hidden>GEAR</button><button id="nextTarget" hidden>NEXT</button></section>
 <div id="modal" hidden><article id="card" role="dialog" aria-modal="true" aria-label="Flight menu"></article></div>
 <div id="error" hidden></div>
 <script>window.onerror=function(m,s,l){let e=document.getElementById('error');e.hidden=false;e.textContent=m+' · '+l};window.onunhandledrejection=e=>onerror(String(e.reason),'',0)</script>
-<script defer src="game.js?v=20"></script></body></html>
+<script defer src="game.js?v=21"></script></body></html>

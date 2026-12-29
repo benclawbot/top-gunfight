@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { createSwissAtmosphere } from './swiss-atmosphere.js'
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js'
 import { TilesRenderer } from '3d-tiles-renderer/three'
 import {
@@ -66,64 +67,6 @@ class SwissImagery extends XYZTilesOverlay {
   }
 }
 
-function skyDome() {
-  const material = new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { sun: { value: new THREE.Vector3(-0.48, 0.57, 0.66).normalize() } },
-    vertexShader: `varying vec3 vRay; void main(){ vRay=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
-    fragmentShader: `
-      varying vec3 vRay; uniform vec3 sun;
-      void main(){
-        vec3 d=normalize(vRay); float h=clamp(d.y*.5+.5,0.0,1.0);
-        vec3 horizon=vec3(.70,.86,.98), zenith=vec3(.045,.27,.68);
-        vec3 color=mix(horizon,zenith,smoothstep(.40,.92,h));
-        float sunDot=max(dot(d,normalize(sun)),0.0);
-        color+=vec3(1.0,.73,.39)*pow(sunDot,210.0)*1.5;
-        color+=vec3(.42,.68,1.0)*pow(sunDot,12.0)*.14;
-        float horizonGlow=exp(-abs(d.y)*14.0);
-        color=mix(color,vec3(.50,.73,.89),horizonGlow*.22);
-        gl_FragColor=vec4(color,1.0);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`,
-  })
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(120000, 40, 24), material)
-  sky.frustumCulled = false
-  sky.renderOrder = -100
-  return sky
-}
-
-function makeClouds(scene) {
-  const cloudRoot = new THREE.Group()
-  const mat = new THREE.MeshLambertMaterial({ color: 0xf3faff, transparent: true, opacity: .38, depthWrite: false })
-  const shadow = new THREE.MeshLambertMaterial({ color: 0x8baecb, transparent: true, opacity: .12, depthWrite: false })
-  const shape = new THREE.SphereGeometry(1, 24, 16)
-  const clusters = []
-  for (let i = 0; i < 12; i++) {
-    const group = new THREE.Group()
-    const seed = i * 17.17
-    const width = 520 + (i % 4) * 125
-    for (let j = 0; j < 7; j++) {
-      const puff = new THREE.Mesh(shape, j % 3 === 0 ? shadow : mat)
-      const angle = seed + j * 2.37
-      const radius = (j % 3) * width * .24
-      puff.position.set(Math.cos(angle) * radius, (j % 3) * 32, Math.sin(angle) * radius * .62)
-      const scale = .72 + ((i + j * 3) % 5) * .12
-      puff.scale.set(width * scale, 175 + (j % 4) * 32, width * .44 * scale)
-      group.add(puff)
-    }
-    cloudRoot.add(group)
-    clusters.push({ group, angle: seed, radius: 1900 + (i % 3) * 950, height: 2750 + (i % 3) * 260 })
-  }
-  scene.add(cloudRoot)
-  return (position, time) => {
-    for (const item of clusters) {
-      const angle = item.angle + time * .0018
-      item.group.position.set(position.x + Math.cos(angle) * item.radius, item.height, position.z + Math.sin(angle) * item.radius * .65)
-    }
-  }
-}
-
 function addReorientation(tiles) {
   Object.assign(tiles.lruCache, {
     minSize: 100, maxSize: 500, minBytesSize: 48 * 2**20, maxBytesSize: 120 * 2**20,
@@ -179,16 +122,14 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(0x3288cf)
   scene.fog = new THREE.Fog(0x9fc9e8, 42000, 220000)
-  const sky = skyDome()
-  scene.add(sky)
+  const atmosphere = createSwissAtmosphere(scene,renderer)
   scene.add(new THREE.HemisphereLight(0xceeaff, 0x394d5a, 1.28))
   const sun = new THREE.DirectionalLight(0xffefcf, 3.0)
-  sun.position.set(-42000, 54000, 32000)
+  sun.position.copy(atmosphere.sunDirection).multiplyScalar(60000)
   scene.add(sun)
   const fill = new THREE.DirectionalLight(0x5caeff, .7)
   fill.position.set(37000, 10000, -28000)
   scene.add(fill)
-  const updateClouds = makeClouds(scene)
 
   const camera = new THREE.PerspectiveCamera(82, 1, 1, 250000)
   camera.position.set(0, 1500, 0)
@@ -211,7 +152,7 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
   })
   terrain.registerPlugin(new ImageOverlayPlugin({ renderer, overlays: [imagery], resolution: 256 }))
   scene.add(terrain.group)
-  terrain.addEventListener('load-model', () => { terrainModels++; terrainFailed = false; groundCache.clear() })
+  terrain.addEventListener('load-model', e => { atmosphere.shadeModel(e.scene); terrainModels++; terrainFailed = false; groundCache.clear() })
   terrain.addEventListener('dispose-model', () => groundCache.clear())
   terrain.addEventListener('load-error', () => { terrainFailed = true })
 
@@ -316,8 +257,7 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
         state.runwayReady = true
       }
     }
-    sky.position.copy(cameraPosition)
-    updateClouds(actor.p, state.time || 0)
+    atmosphere.update(camera,state.time || 0,quality)
     const view = {
       project, cam: cameraPosition, rot: rotation, external, cockpit: (u, v) => ({ x: u, y: v, d: 18 }),
       haze: sat((cameraPosition.y - 9000) / 50000), front: forward(rotation), ground,
@@ -328,7 +268,7 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
   const resize = (width, height) => { camera.aspect = width / Math.max(1, height); camera.updateProjectionMatrix() }
   status.className = 'switzerland-credit'
   status.textContent = '© swisstopo · SWITZERLAND'
-  parent.append(status)
+  ;(document.getElementById('terrainAttribution')||parent).append(status)
   const updateStatus = () => {
     status.textContent = terrainFailed
       ? '© swisstopo · terrain connection unavailable'
@@ -344,6 +284,6 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
     get gpu() { return true },
     get terrainReady() { return terrainModels > 0 },
     get terrainFailed() { return terrainFailed },
-    dispose() { terrain.dispose(); buildings?.dispose(); vegetation?.dispose(); if (!sharedRenderer) renderer.dispose(); status.remove(); if (previewHost || borrowsSourceCanvas) deactivate(); else canvas.remove() },
+    dispose() { atmosphere.dispose(); terrain.dispose(); buildings?.dispose(); vegetation?.dispose(); if (!sharedRenderer) renderer.dispose(); status.remove(); if (previewHost || borrowsSourceCanvas) deactivate(); else canvas.remove() },
   }
 }

@@ -1,8 +1,9 @@
+import {makeFlightReadout} from './flight-readout.js'
 import {swissAltitude} from './switzerland.js'
 import {FREE,CONTINUOUS,SWISS_FREE,V,Q,vec,pi,clamp,sat,rad,forward,local} from './sim.js'
 const green='#83ffab',gold='#ffd45c',cyan='#75f7ff',warn='#ff4b3b'
 export function instruments(canvas){
- const c=canvas.getContext('2d')
+ const c=canvas.getContext('2d'),display=makeFlightReadout(canvas.ownerDocument)
  function line(x,y,u,v,col,width=1.5){c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.strokeStyle=col;c.lineWidth=width;c.stroke()}
  function dot(x,y,r,col,w=1.5){c.beginPath();c.arc(x,y,r,0,2*pi);if(!w){c.fillStyle=col;c.fill()}else{c.lineWidth=w;c.strokeStyle=col;c.stroke()}}
  function label(text,x,y,col='#fff',size=16,align='center',face='Fly'){c.font=size+'px '+face;c.fillStyle=col;c.textAlign=align;c.textBaseline='middle';c.fillText(text,x,y)}
@@ -32,7 +33,9 @@ export function instruments(canvas){
  }}
  for(let e of s.effects)if(e.kind==='flare'){
  let p=pt(e.p);if(lim(p))fireGlow(p.x,p.y,clamp(3800/p.d,2,14)*sat(e.life*1.7))}
- if(!external){
+ // This artwork is registered to the built-in cockpit atlas, not a generic windshield.
+ // An imported cockpit already includes its own glass and painted instruments.
+ if(view.usesPanelAtlas&&!external){
  if(!a.type){
  let o=panel(.5,.419),left=panel(.428,.419),top=panel(.5,.282),az=panel(.5,.574)
  if(lim(o)&&left.d>0&&top.d>0&&az.d>0){
@@ -117,20 +120,10 @@ export function instruments(canvas){
  }
  if(a.flash>0&&lim(sight)){c.save();c.globalAlpha=.47;fireGlow(X-h*.049,Y+h*.065,h*.095);c.restore()}
  let countdown=s.mission?Math.floor(s.time):Math.max(0,360-Math.floor(s.time)),time=s.cfg.mode===FREE?'FREE':s.cfg.mode===SWISS_FREE?'SWISS FREE':s.cfg.mode===CONTINUOUS?s.wins+' – '+s.losses:Math.floor(countdown/60)+':'+String(countdown%60).padStart(2,'0')
- let y0=sm?27:30
- slab(w-92,y0-16,80,32);label(time,w-52,y0,'white',18)
- if(pr.fps)label(fps+' FPS · '+view.renderer,w-90,y0+28,cyan,14)
  let weapon=s.cfg.rules?'GUNS':!a.msl?'EMPTY':!s.armed?'HOLD':a.ready>=1?'READY':a.ready?'ACQ':'SEARCH'
- let x0=sm?mid-152:mid-200,y=touch?(sm?68:34):h-27
- let info=[speed+' KT',alt+' FT',Math.round(a.power*100)+'%', 'G '+a.rounds,...(s.cfg.rules?[]:['M '+a.msl,'F '+a.flares,weapon]),...(a.bombs?['B '+a.bombs]:[])]
- let width=sm?Math.min(w-18,345):touch?367:446
- if(touch&&!sm&&w<1090)y=69
- x0=mid-width/2
- slab(x0,y-14,width,28)
- let weights=s.cfg.rules?[1,1.1,1,1]:[1.07,1.26,.91,.94,.66,.66,1.08,...(a.bombs?[.62]:[])],total=weights.reduce((a,b)=>a+b)
- info.forEach((v,i)=>{let l=width*weights[i]/total;label(v,x0+l/2,y,v==='READY'?green:i>3?cyan:'white',sz);x0+=l})
- if(!touch&&!sm)label(a.g.toFixed(1)+' G    /    '+String(Math.round(heading)%360).padStart(3,'0')+'°',17,h-24,'white',16,'left')
- if(g.zoom>1.02)label(g.zoom.toFixed(1)+'×',w-17,sm?102:h-24,cyan,16,'right')
+ display({speed,alt,power:Math.round(a.power*100),heading:Math.round(heading)%360,load:a.g,
+  session:time,perf:pr.fps?fps+' FPS · '+view.renderer:'',zoom:g.zoom,
+  state:['G '+a.rounds,...(s.cfg.rules?[]:['M '+a.msl,'F '+a.flares,weapon]),...(a.bombs?['B '+a.bombs]:[])].join('   ·   ')})
  let incoming=s.shots.find(m=>m.rocket&&m.a!==a&&!m.groundStrike&&!m.decoy)
  let msg=a.dead&&s.continuous?'RESPAWNING':incoming?'⚠  MISSILE   /   FLARE':a.p.y-s.ground(a.p.x,a.p.z)<96&&!(a.gear&&s.mission&&(s.time<6||s.phase==='recovery'&&a.p.distanceTo(s.recovery)<1600))?'PULL UP':a.speed<(a.performance?.stall||50)*1.15?'STALL':a.reload?'RELOADING   /   '+a.reload.toFixed(1)+' S':s.time<s.until?s.message:''
  if(replay)msg='REPLAY    /    '+replay
