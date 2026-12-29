@@ -12,8 +12,8 @@ const controls=new OrbitControls(camera,canvas);controls.enableDamping=true;cont
 const hemi=new THREE.HemisphereLight(0xe4f2ff,0xb0b5aa,2.0);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xffe6bd,2.75);sun.position.set(-420,700,190);scene.add(sun);
 const texLoader=new THREE.TextureLoader();
-async function texture(name,linear=false){const t=await texLoader.loadAsync(name);if(!linear)t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),8);return t;}
-async function read(name,kind){const r=await fetch(name);if(!r.ok)throw Error('Missing local scenic asset: '+name);return r[kind]()}
+async function texture(name,linear=false){const t=await texLoader.loadAsync(name+"?v=35");if(!linear)t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),8);return t;}
+async function read(name,kind){const r=await fetch(name+"?v=35");if(!r.ok)throw Error('Missing local scenic asset: '+name);return r[kind]()}
 const dummy=new THREE.Object3D(), local=(x,y,h)=>new THREE.Vector3(x-500,h,500-y);
 const col=new THREE.Color();
 let model, height, stats, mode='fly', start=performance.now(), frames=0, fps=0,last=start,frameMs=0;

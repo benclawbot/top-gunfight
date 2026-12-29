@@ -253,4 +253,4 @@ The generated WebP assets are included in `dist/cockpits/`. The image preparatio
 
 ### V35 — Swiss scenic-flight visual pilot
 
-The hangar now links to a standalone, noncombat [Swiss scenery viewer](https://top-gunfight.benclawbot.chatgpt.site/scenic/). A 2024 swissSURFACE3D rural square kilometre and SWISSIMAGE aerial imagery are baked into a coarse local decorative scene, with approximately 146 textured buildings and 7,206 canopy samples. The browser does not fetch the original LiDAR survey or connect this viewer to the game/mission runtime. The entire country **has not** been baked. See [the scenic pilot notes](docs/scenic-pilot.md).
+The hangar now links to a standalone, noncombat [Swiss scenery viewer](https://top-gunfight.benclawbot.chatgpt.site/scenic/index.html?v=35). A 2024 swissSURFACE3D rural square kilometre and SWISSIMAGE aerial imagery are baked into a coarse local decorative scene, with approximately 146 textured buildings and 7,206 canopy samples. The browser does not fetch the original LiDAR survey or connect this viewer to the game/mission runtime. The entire country **has not** been baked. See [the scenic pilot notes](docs/scenic-pilot.md).

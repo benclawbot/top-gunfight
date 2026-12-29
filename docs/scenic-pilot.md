@@ -1,6 +1,6 @@
 # Swiss scenic-flight pilot (civilian visualization)
 
-Separate browser entry point: `scenic/`. The original game JavaScript is unchanged.
+Separate browser entry point: `scenic/index.html`. The original game JavaScript is unchanged.
 The scene is a decorative single rural 1 km² model, not nationwide coverage,
 survey-grade building geometry, or a navigation tool. The camera is a noncombat
 automated flyover with orbit, zoom, village and landscape views.
