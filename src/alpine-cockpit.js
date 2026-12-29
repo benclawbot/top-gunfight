@@ -41,7 +41,7 @@ export function alpineCockpit(scene,source,loader=typeof document!=='undefined'?
  if(loader){
   for(const [name,flag] of [['pilot','hasPilot'],['console','hasConsole']]){
    pending++
-   Promise.resolve().then(()=>loader.loadAsync('cockpits/'+name+'.png')).then(map=>{
+   Promise.resolve().then(()=>loader.loadAsync('cockpits/'+name+'.webp')).then(map=>{
     if(disposed){map.dispose();return}
     map.colorSpace=THREE.SRGBColorSpace
     map.anisotropy=8
