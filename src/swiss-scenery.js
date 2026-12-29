@@ -1,5 +1,25 @@
 import * as THREE from 'three'
 
+// Blend distant 3D detail into the orthophoto before the finite scenery
+// frustum clips it. Near scenery keeps the full original visual density.
+export const sceneryRanges=Object.freeze({building:[3200,4500],vegetation:[1900,2750]})
+export function sceneryFade(distance,forest){
+ const [start,end]=forest?sceneryRanges.vegetation:sceneryRanges.building
+ return 1-THREE.MathUtils.smoothstep(distance,start,end)
+}
+export function sceneryDistanceGLSL(forest){
+ const [start,end]=forest?sceneryRanges.vegetation:sceneryRanges.building
+ return `
+  float sceneryDistance=length(worldPoint-cameraPosition);
+  float sceneryVisibility=1.-smoothstep(${start}.,${end}.,sceneryDistance);
+  if(sceneryVisibility<1.){
+   vec2 px=floor(gl_FragCoord.xy);
+   float threshold=randCell(px+vec2(7.,31.));
+   if(threshold>=sceneryVisibility)discard;
+  }
+ `
+}
+
 // Swiss Buildings 3D supplies footprints, walls and roof planes. Use the actual
 // face normal and world-space metres to keep window rows stable through turns.
 const common=`
@@ -64,12 +84,12 @@ export function dressScenery(tiles,forest){
    function surface(source){
     if(materials.has(source))return materials.get(source)
     const m=new THREE.MeshBasicMaterial({side:source.side,fog:true})
-    m.customProgramCacheKey=()=>forest?'trees':'facades'
+    m.customProgramCacheKey=()=>forest?'trees-distance-v28':'facades-distance-v28'
     m.onBeforeCompile=shader=>{
      shader.vertexShader='varying vec3 worldPoint;\n'+shader.vertexShader.replace(
       '#include <project_vertex>',`#include <project_vertex>
        worldPoint=cameraPosition+mvPosition.xyz*mat3(viewMatrix);`)
-     shader.fragmentShader=common+shader.fragmentShader.replace('#include <color_fragment>',forest?trees:buildings)
+     shader.fragmentShader=common+shader.fragmentShader.replace('#include <color_fragment>',forest?trees:buildings).replace('#include <dithering_fragment>',sceneryDistanceGLSL(forest)+'\n#include <dithering_fragment>')
     }
     materials.set(source,m)
     return m
@@ -78,3 +98,4 @@ export function dressScenery(tiles,forest){
   })
  }})
 }
+

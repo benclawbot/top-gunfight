@@ -1,3 +1,4 @@
+import {createSceneryGate,beginVisualFence} from './scenery-readiness.js'
 import {flightPrefs,CONTINUOUS,FREE,MISSION,SWISS_FREE,Duel,vec,clamp,sat,rad,qrot} from './sim.js'
 import {makeView,Gaze} from './view.js'
 import {makeSwitzerlandView} from './switzerland-view.js'
@@ -21,6 +22,7 @@ const profile=()=>{let high=s?.cfg.entry===2
 function save(){try{localStorage.topGunfight=JSON.stringify(pr)}catch{}}
 let state='menu',page='',s,g,r,swiss,swissLoading,prev,loaded=false,touch=false,fps=60,scale=1,acc=0,history=[],idx=0,round=1,scores=[0,0],replayClock=0,lastShot=0,backTo='',preview=false,waiting=false,startingMission=false
 let keys={},left={},right={},drag=null,fire=false,focus=null,now=()=>performance.now()
+let sceneryGate=null,sceneryFence=null,lastPreparationPaint=-Infinity
 function fullscreen(){if(!document.fullscreenElement)document.documentElement.requestFullscreen?.().catch(()=>{})}
 const AIRFRAME_IDS=Object.keys(AIRFRAMES)
 const items={air:AIRFRAME_IDS.map(id=>AIRFRAMES[id].name),mode:['Quick duel','Three rounds','Free flight','Continuous','Missions','Swiss Free Flight'],rules:['Guns + missiles','Guns only'],entry:['Coastal merge','Hotel pass','Above clouds','Pursuit']}
@@ -70,7 +72,7 @@ function refresh(){
  $('load').textContent=waiting?'Loading…':loaded?'READY':'Preparing flight…'
  touch=pr.touch==='On'||pr.touch==='Auto'&&(matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0)
  $('approach').hidden=state!=='fly'||!s?.preparing
- $('touch').hidden=!touch||state!=='fly'||pr.clean
+ $('touch').hidden=!touch||state!=='fly'||pr.clean||!!s?.preparing
  $('bar').hidden=(state!=='fly'||pr.clean)&&state!=='replay';$('bar').classList.toggle('replaying',state==='replay')
  $('flare').hidden=$('missile').hidden=!!(s?.cfg.rules??pr.rules)
  $('bomb').hidden=state!=='fly'||!s?.cfg.missionId||!s.a.bombs
@@ -82,7 +84,7 @@ function refresh(){
  $('modal').hidden=!['modal','end'].includes(state)
  $('world').hidden=$('hud').hidden=!$('menu').hidden
  const chrome=$('flightChrome'),quiet=pr.clean||!['fly','replay'].includes(state)
- chrome.hidden=!s||!$('menu').hidden||state==='end'
+ chrome.hidden=!s||!$('menu').hidden||state==='end'||!!s?.preparing
  chrome.classList.toggle('quiet',quiet)
  document.body.classList.toggle('flight-touch',!$('touch').hidden)
 
@@ -140,7 +142,12 @@ function fly(reset=true){
  startingMission=false
  if(isSwiss){
   s.preparing=true
-  s.waitUntil=now()+14000
+  sceneryFence?.dispose();sceneryFence=null
+  sceneryGate=createSceneryGate();sceneryGate.reset(now());swiss.resetPreparation()
+  lastPreparationPaint=-Infinity
+  $('retryTiles').hidden=true
+  $('sceneryProgress').value=0
+  $('sceneryStatus').textContent='Preparing initial scenery…'
   $('baseName').textContent=(s.runway||SWISS_AIRFIELDS[pr.fieldId]).name
   for(const actor of [s.a,...s.bogeys])flightModels.ensureAirframe(actor.modelId)
  }
@@ -155,11 +162,19 @@ $('fly').onclick=()=>fly()
 function enterSwissFlight(){
  if(!s?.preparing)return
  s.preparing=false
+ sceneryFence?.dispose();sceneryFence=null;sceneryGate=null
  $('approach').hidden=true
+ clear();refresh()
  if(s.runway)s.tip('LAUNCH   /   '+s.mission.title.toUpperCase(),2.4)
  prev=now()
 }
-$('skipTiles').onclick=enterSwissFlight
+$('skipTiles').onclick=()=>home()
+$('retryTiles').onclick=()=>{
+ if(!s?.preparing)return
+ sceneryFence?.dispose();sceneryFence=null
+ swiss.retryVisuals();sceneryGate.reset(now());lastPreparationPaint=-Infinity
+ $('retryTiles').hidden=true;$('sceneryStatus').textContent='Retrying scenery…'
+}
 function act(a){
  if(state==='replay'){if(a==='pause'){s=os;g=og;draw();finish(false)}else if(a==='cam'){g.swap();$('cam').textContent=g.chase?'PILOT':'CHASE'}return}
  if(state!=='fly')return
@@ -192,7 +207,7 @@ function resume(){
  if(state==='end'){home();return}
  state=backTo||'menu';page='';focus=null;clear();refresh();prev=now();document.activeElement?.blur()
 }
-function home(){state='menu';page='';startingMission=false;focus=null;s=null;g=null;history=[];og=os=null;pr.clean=false;clear();refresh()}
+function home(){sceneryFence?.dispose();sceneryFence=null;sceneryGate=null;state='menu';page='';startingMission=false;focus=null;s=null;g=null;history=[];og=os=null;pr.clean=false;clear();refresh()}
 function finish(add=true){
  if(add&&pr.mode===1&&s.outcome!=='Draw')scores[s.outcome==='Victory'?0:1]++
  state='end';page='end';clear();$('modal').classList.remove('view','picker')
@@ -291,7 +306,7 @@ addEventListener('keydown',e=>{
  if(state==='menu'||state==='modal'||state==='end'){
  if(page==='choose'&&['ArrowUp','ArrowDown'].includes(e.code)){e.preventDefault();focus=document.activeElement;navigate(e.code==='ArrowUp'?'prev':'next');return}
  if(e.code==='Escape'&&state!=='menu')back();return}
- if(s?.preparing&&['Enter','Space','KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))enterSwissFlight()
+ if(s?.preparing){if(e.code==='Tab'||(e.target?.closest?.('#approach button')&&['Enter','Space'].includes(e.code)))return;e.preventDefault();if(e.code==='Escape')home();return}
  e.preventDefault();keys[e.code]=true
  if(!e.repeat&&binds[e.code])act(binds[e.code])})
 addEventListener('keyup',e=>keys[e.code]=false)
@@ -326,10 +341,10 @@ capture($('world'),e=>drag=[e.clientX,e.clientY],e=>{
  else{if(!g.override){g.zy=g.yaw;g.zp=g.pitch}g.zy+=x;g.zp=clamp(g.zp-y,-1.55,1.55)}
  g.override=1;drag=[e.clientX,e.clientY]},()=>drag=null)
 addEventListener('wheel',e=>{if(g&&state==='fly')g.desired=clamp(g.desired*Math.exp(-e.deltaY*.0019),1,4)},{passive:true})
-function leave(){clear();if(state==='fly')dialog('pause')}
+function leave(){clear();if(state==='fly'&&!s?.preparing)dialog('pause')}
 addEventListener('blur',leave);document.addEventListener('visibilitychange',()=>{if(document.hidden)leave()})
 addEventListener('resize',()=>{refresh();if(s)draw()})
-function draw(){
+function draw(forcePreparationPaint=false){
  if(!r||!s)return
  const view=s.cfg?.switzerland?swiss:r
  if(!view)return
@@ -338,7 +353,17 @@ function draw(){
  const actors=[s.a,...(s.bogeys||[s.b]),...(s.escort?[s.escort]:[])],originalAirframes=new Set(actors.filter(p=>flightModels.hasAirframe(p.modelId)).map(p=>p.modelId))
  const originalStores=new Set((s.cfg.loadout||[]).filter(item=>item.store&&flightModels.hasStore(item.store.id)).map(item=>item.store.id))
  let v=view.render(s,g,{...pr,...profile(),originalAirframes,originalStores,originalCockpit:false},innerWidth,innerHeight,q)
- if(s.preparing)return
+ if(s.preparing){
+  // Render the actual selected scene/model beneath the opaque loading cover,
+  // amortizing shader/texture upload instead of exposing the first draw.
+  if(view.terrainReady&&(forcePreparationPaint||now()-lastPreparationPaint>=90)){
+   const submitted=view.renderer?.info?.render?.frame
+   flightModels.render(s,g,v,innerWidth,innerHeight)
+   if(view.renderer?.info?.render?.frame===submitted)view.renderer.render(v.scene,v.camera)
+   view.notePreparationDraw();lastPreparationPaint=now()
+  }
+  return
+ }
  flightModels.render(s,g,v,innerWidth,innerHeight)
  hud(s,g,pr,v,Math.round(fps),state==='replay'?Math.max(1,Math.round(history.at(-1)[0].time-s.time))+' S':null,touch)
  $('lock').classList.toggle('on',s.a.lock);$('lock').textContent=s.a.lock?'UNLOCK':'LOCK'
@@ -370,17 +395,33 @@ function loop(t){
  try{player=Array.from(navigator.getGamepads?.()||[]).find(Boolean)}catch{}
  let active=state==='fly'||state==='replay',p=pad.poll(player,t,!active)
  if(state==='menu')$('padState').textContent=player?'CONTROLLER CONNECTED':'SOLO'
+ if(state==='fly'&&s?.preparing){
+   // No clock/input bypass while visual scenery is still assembling.
+   draw()
+   const sample=swiss.preparationStatus(t)
+   const gate=sceneryGate.update(t,{...sample,covered:sample.covered&&(!s.runway||s.runwayReady)})
+   const stage=!sample.covered||!sample.terrainSettled?'Preparing terrain and aerial imagery…':
+     !sample.detailsSettled?'Preparing visible buildings and vegetation…':
+     !sample.photosSettled?'Finishing nearby photography…':'Preparing the final graphics frame…'
+   const count=[sample.covered&&sample.terrainSettled,sample.detailsSettled,sample.photosSettled].filter(Boolean).length
+   $('sceneryProgress').value=gate.settled?3:Math.min(2,count)
+   const delayed=gate.timedOut||gate.elapsed>=60000
+   const note=delayed?'Still waiting on scenery. You can retry or return to the menu.':stage
+   if($('sceneryStatus').textContent!==note)$('sceneryStatus').textContent=note
+   $('retryTiles').hidden=!delayed
+   if(!gate.settled){sceneryFence?.dispose();sceneryFence=null;return}
+   if(!sceneryFence){
+    try{draw(true);sceneryFence=beginVisualFence(swiss.renderer)}catch{sceneryGate.reset(t);$('sceneryStatus').textContent='Graphics frame not ready. Retrying…'}
+    return
+   }
+   try{if(sceneryFence.poll()){enterSwissFlight()}}catch{
+    sceneryFence.dispose();sceneryFence=null;sceneryGate.reset(t)
+    $('sceneryStatus').textContent='Graphics frame not ready. Retrying…'
+   }
+   return
+ }
  for(let e of p.events)active?act(e):navigate(e)
  if(state==='fly'){
- if(s.preparing){
-   // Drive the streaming queues before starting the clock. Skip expensive
-   // draws under the loading screen, especially on integrated GPUs.
-   draw()
-   const ready=swiss.detailReady&&(!s.runway||s.runwayReady)
-   if(!ready&&t<s.waitUntil&&!p.pitch&&!p.roll)return
-   enterSwissFlight()
-   dt=0
- }
  let u={roll:clamp((left.x||0)+(p.roll||0)+down('KeyD')-down('KeyA')+down('ArrowRight')-down('ArrowLeft')),
  pitch:clamp((left.y||0)+(p.pitch||0)+down('KeyS')-down('KeyW')+down('ArrowDown')-down('ArrowUp'))*(pr.invert?-1:1),
  yaw:clamp((p.yaw||0)+down('KeyE')-down('KeyQ')),throttle:(p.throttle||0)+down('KeyR')-down('KeyF'),

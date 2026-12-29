@@ -2,7 +2,7 @@
 This checks graphics programs only; no game simulation is started.
 Run: EGL_PLATFORM=surfaceless python3 scripts/check-weather-shaders.py
 """
-from ctypes import CDLL, CFUNCTYPE, POINTER, byref, c_char_p, c_int, c_uint, c_void_p, create_string_buffer
+from ctypes import CDLL, CFUNCTYPE, c_float, POINTER, byref, c_char_p, c_int, c_uint, c_void_p, create_string_buffer
 from pathlib import Path
 import json, re, subprocess
 visual=json.loads(subprocess.check_output(["node","--input-type=module","-e","import {cloudVS,cloudFS,SKY_COMMON} from './src/cloud-volume.js';console.log(JSON.stringify({cloudVS,cloudFS,SKY_COMMON}));"],text=True))
@@ -61,3 +61,36 @@ def check(path,vertex,fragment):
 check("src/cloud-volume.js","cloudVS","cloudFS")
 check("src/weather.js","rainVS","rainFS")
 check("src/gpu.js","vs","fs")
+
+# Native offscreen test of the exact visual scenery cutoff function.
+scenery=json.loads(subprocess.check_output(["node","--input-type=module","-e",
+    "import {sceneryDistanceGLSL,sceneryRanges} from './src/swiss-scenery.js';console.log(JSON.stringify([sceneryDistanceGLSL(false),sceneryDistanceGLSL(true),sceneryRanges]));"],text=True))
+bind(gl,'glViewport',None,I,I,I,I)(0,0,32,32)
+use=bind(gl,'glUseProgram',None,U);draw=bind(gl,'glDrawArrays',None,U,I,I)
+clearcolor=bind(gl,'glClearColor',None,c_float,c_float,c_float,c_float)
+clear=bind(gl,'glClear',None,U)
+read=bind(gl,'glReadPixels',None,I,I,I,I,U,U,P)
+loc=bind(gl,'glGetUniformLocation',I,U,c_char_p)
+u1=bind(gl,'glUniform1f',None,I,c_float)
+for label,fn,lim in [('building',scenery[0],scenery[2]['building']),('vegetation',scenery[1],scenery[2]['vegetation'])]:
+    v='#version 300 es\nvoid main(){vec2 p=vec2(float(gl_VertexID&1),float(gl_VertexID>>1));gl_Position=vec4(p*2.-1.,0.,1.);}'
+    f='''#version 300 es
+precision highp float;
+uniform float testDistance;out vec4 result;
+float randCell(vec2 p){vec3 h=fract(p.xyx*vec3(.1031,.103,.0973));h+=dot(h,h.yzx+33.33);return fract((h.x+h.y)*h.z);}
+void main(){vec3 worldPoint=vec3(testDistance,0.,0.);vec3 cameraPosition=vec3(0.);'''+fn+'\nresult=vec4(1.);}'
+    program=newprog()
+    for code,kind in [(v,0x8B31),(f,0x8B30)]:
+        shader=create(kind);pointer=c_char_p(code.encode());source(shader,1,byref(pointer),None);compile(shader)
+        ok=I();getiv(shader,0x8B81,byref(ok))
+        if not ok.value:
+            b=create_string_buffer(4096);info(shader,4096,None,b);raise AssertionError(b.value.decode())
+        attach(program,shader)
+    link(program);ok=I();getprog(program,0x8B82,byref(ok));assert ok.value
+    use(program);pixels=[]
+    for distance in [lim[0]-100,(lim[0]+lim[1])/2,lim[1]+100]:
+        clearcolor(0,0,0,1);clear(0x4000);u1(loc(program,b'testDistance'),distance);draw(5,0,4)
+        buf=create_string_buffer(32*32*4);read(0,0,32,32,0x1908,0x1401,buf)
+        pixels.append(sum(1 for i in range(0,len(buf.raw),4) if buf.raw[i]>127))
+    assert pixels[0]==1024 and 360<pixels[1]<680 and pixels[2]==0,pixels
+    print(f"{label} distance fade: near/mid/far {pixels}")

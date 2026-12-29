@@ -150,6 +150,18 @@ export function groundPhotos(terrain,url,mobile){
    material.needsUpdate=true
   }
  }))
- return {update,pause(){paused=true;queued=[];for(const controller of pending.values())controller.abort()},
+ function status(){
+  let resident=0,unavailable=0,fading=0
+  const now=performance.now()*.001
+  for(const [slot,key] of wanted){
+   const [,x,y]=key.split('/').map(Number)
+   if(table[slot*4+3]===1&&table[slot*4]===x&&table[slot*4+1]===y){resident++;if(now-table[slot*4+2]<.75)fading++}
+   else if(failed.has(key))unavailable++
+  }
+  return {wanted:wanted.size,resident,unavailable,fading,pending:pending.size,queued:queued.length,uploading:changes.size,
+   settled: wanted.size===resident+unavailable&&!pending.size&&!queued.length&&!changes.size&&!fading}
+ }
+ return {update,status,retry(){failed.clear();lastRequest=-1},pause(){paused=true;queued=[];for(const controller of pending.values())controller.abort()},
   dispose(){this.pause();tiles.dispose();addresses.dispose()}}
 }
+

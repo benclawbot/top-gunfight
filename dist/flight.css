@@ -127,10 +127,15 @@ header{justify-content:space-between;z-index:1}
  .base b{font-size:16px}
 }
 
-#approach{position:absolute;inset:0;display:grid;place-items:center;z-index:4;background:linear-gradient(0deg,#050c16d9,#07131f52),url(alpine-dawn.webp) center/cover;text-align:center}
+#approach{position:absolute;inset:0;display:grid;place-items:center;z-index:4;background:linear-gradient(0deg,#050c16d9,#07131f52),url(alpine-dawn.webp) center/cover #07131f;text-align:center}
 #approach div{padding:22px;text-shadow:0 2px 8px #0b0f15}
 #approach small{color:var(--gold);font:16px Fly;letter-spacing:.16em;text-transform:uppercase}
 #approach h2{font:italic clamp(32px,6vw,110px) Fly;text-transform:uppercase;margin:8px auto 16px}
 #approach span{display:block;color:#e4edf4}
 #skipTiles{display:block;margin:34px auto 0;padding:13px 32px;font:18px Fly;letter-spacing:.1em;text-transform:uppercase;border:1px solid #fff9;background:#07151f90}
 #skipTiles:hover,#skipTiles:focus-visible{color:var(--gold);border-color:var(--gold)}
+
+#sceneryProgress{display:block;width:min(420px,76vw);height:6px;margin:22px auto 0;accent-color:#65d6d2}
+#retryTiles{display:block;margin:24px auto 0;padding:12px 26px;border:1px solid #65d6d2;background:#0a2433;color:white}
+#retryTiles[hidden]{display:none}
+#approach[hidden]{display:none}

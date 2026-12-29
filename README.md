@@ -45,6 +45,14 @@ The menu and simulator share `src/setup.js`. The catalog in `src/missions.js` an
 
 The hosted Site includes the supplied models. The GitHub checkout keeps the manifest and excludes the large model chunks. To reproduce all aircraft visuals, run `node scripts/pack-models.mjs /path/to/original-glbs` with the ten supplied files before building. Without the pack, the island uses built-in models, Swiss aircraft visuals are incomplete and the optional model integrity test skips.
 
+## V28 — Preload the actual visible scenery
+
+Swiss flight preparation no longer releases an incomplete view after a fixed timeout or a controller/keyboard input. Terrain coverage is sampled across the downward portions of the selected rendering camera while the scenery queues settle. The visible building and vegetation fades and local photography uploads/blends finish behind an opaque loading screen. The complete scene is actually drawn under that cover, then a nonblocking graphics fence is polled before the view is revealed. The player may return to the menu or retry scenery if the connection or graphics work takes too long; there is no incomplete-world auto-start. The covered preparation stage is scoped to the selected view, not a download of all Switzerland.
+
+Distant decorative meshes also use a depth-writing, opaque screen-door fade toward the existing orthophoto before their finite visual range clips them. This reduces the sharp border between rendered detail and aerial imagery without thinning near scenery. Terrain geometry, world camera, source assets and game mechanics are unchanged.
+
+Verification: deterministic readiness tests (including missing coverage, timeout, queue and photo-fade completion, cancel/retry and GPU-fence polling) and native shader tests for 100% near detail, gradual mid-distance coverage and 0% beyond the detail boundary. Live Swiss streaming speed and physical-device frame rate remain to be verified on hardware.
+
 ## V27 — No visible filler in normal portrait framing
 
 The portrait framing is refined again: the original photographic dashboard reaches just below the bottom edge (102% at the reported 925 × 2048 neutral view). No synthetic floor pixels appear in the bottom 3% in the default portrait proof for either original cockpit atlas. The shell remains available when the player deliberately changes the camera or chooses an extreme wide FOV, protecting lower gaps without stretching photographs. Landscape and exterior presentation remain unchanged. Ten offscreen views pass the lower-coverage checks; the default portrait comparison also checks pixel equality against the original photo rendered without the shell. This is a renderer test, not a live handset screenshot.

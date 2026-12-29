@@ -1,3 +1,4 @@
+import {sceneryLayerSettled,visualBusy} from './scenery-readiness.js'
 import {createSwissStreaming} from './swiss-streaming.js'
 import {swissImageryProfile,configureAerialTexture} from './swiss-imagery-quality.js'
 import { groundPhotos } from './swiss-imagery.js'
@@ -152,6 +153,11 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
   const point = new THREE.Vector3()
   const groundCache = new Map()
   let terrainModels = 0, terrainFailed = false
+  const visualRay = new THREE.Raycaster()
+  visualRay.firstHitOnly=true
+  const visualNDC=new THREE.Vector2()
+  let lastCoverageTime=-Infinity,coverage={tested:0,hits:0,covered:false}
+  let lastFrameRendered=false,viewUpdated=false
 
   const terrain = new TilesRenderer(TERRAIN_URL)
   streaming.bindTiles(terrain,'terrain')
@@ -245,6 +251,7 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
     tiles.update()
   }
   const render = (state, gaze, prefs, width, height, quality = 1) => {
+    viewUpdated=true
     streaming.beginFrame()
     const ratio = Math.min((devicePixelRatio || 1) * quality, device === 'mobile' ? 1.1 : 1.65)
     if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio)
@@ -325,18 +332,40 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
     get streamingStats(){return streaming.status()},
     get canvas() { return canvas },
     get gpu() { return true },
-    get detailReady() {
-      // Seeing one parcel is too early to start a low pass. Give the
-      // neighborhood time to fill, without waiting on a sparse valley forever.
-      if(nearSurface){
-        for(const layer of [buildings,vegetation]){
-          if(!layer||layer.stats.failed)continue
-          if(layer.visibleTiles.size<32&&(layer.stats.downloading||layer.stats.parsing||!layer.visibleTiles.size))return false
+    resetPreparation(){lastCoverageTime=-Infinity;coverage={tested:0,hits:0,covered:false};lastFrameRendered=false;viewUpdated=false},
+    notePreparationDraw(){lastFrameRendered=true},
+    retryVisuals(){
+      terrain.resetFailedTiles?.();buildings?.resetFailedTiles?.();vegetation?.resetFailedTiles?.()
+      imageOverlay.resetFailedOverlays?.();photos.retry();terrainFailed=false;lastCoverageTime=-Infinity;lastFrameRendered=false
+    },
+    preparationStatus(time=performance.now()){
+      // Sample only the first visible view, only during covered preparation.
+      // The existing terrain parent is kept visible while child imagery loads.
+      if(viewUpdated&&time-lastCoverageTime>=350){
+        lastCoverageTime=time
+        let tested=0,hits=0
+        if(terrain.visibleTiles.size){
+          for(const [x,y] of [[-.72,-.82],[0,-.82],[.72,-.82],[-.45,-.44],[.45,-.44],[0,-.16]]){
+            visualNDC.set(x,y);visualRay.setFromCamera(visualNDC,camera)
+            if(visualRay.ray.direction.y>=-.07)continue
+            tested++
+            if(visualRay.intersectObject(terrain.group,true).length)hits++
+          }
         }
+        coverage={tested,hits,covered:!!terrain.visibleTiles.size&&hits===tested}
       }
-      let local=0
-      for(const tile of terrain.visibleTiles)if(tile.internal.depth>=12&&++local>=5)return true
-      return false
+      const aerial=photos.status()
+      const terrainSettled=!!terrain.root&&visualBusy(terrain)===0&&coverage.covered
+      const stats=streaming.status()
+      const laneIdle=q=>!q.running&&!q.queued
+      const detailsSettled=[buildings,vegetation].every(layer=>sceneryLayerSettled(layer)&&!(layer?.getPluginByName('FADE_TILES_PLUGIN')?.fadingTiles||0))&&[stats.detailHierarchy,stats.detailParse,stats.detailNetwork].every(laneIdle)
+      const queues=[stats.terrainHierarchy,stats.terrainParse,stats.imageryCompose,stats.terrainNetwork,stats.imageryNetwork].every(laneIdle)
+      const photosSettled=aerial.settled&&queues
+      const signature=[terrain.visibleTiles.size,buildings?.visibleTiles.size||0,
+        vegetation?.visibleTiles.size||0,aerial.resident,aerial.unavailable].join(':')
+      return {covered:coverage.covered,terrainSettled,detailsSettled,photosSettled,frameRendered:lastFrameRendered,signature,
+        terrainTiles:terrain.visibleTiles.size,detailTiles:(buildings?.visibleTiles.size||0)+(vegetation?.visibleTiles.size||0),
+        terrainBusy:visualBusy(terrain),detailBusy:visualBusy(buildings)+visualBusy(vegetation),aerial,coverage:{...coverage},failed:terrainFailed}
     },
     get terrainReady() { return terrainModels > 0 },
     get terrainFailed() { return terrainFailed },
