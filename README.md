@@ -10,6 +10,12 @@ The mission catalog includes **20 Swiss sorties** across 18 named airfields, wit
 
 All aircraft still have adjustable cockpit and chase views with separate zoom levels, plus the existing cannon, missile, flare, head-tracking and throttle controls.
 
+## V31 · Mobile decorative scenery
+
+Mobile now uses the existing shared depth cap for the scenery hierarchy, rather than stopping after 12 links even when none of the ancestors contains a visible model. Existing vegetation is enabled on mobile with a coarser screen-space error threshold; the mobile cache, download, parsing and fade limits are unchanged. No geographic datasets, relief, building meshes, aircraft, navigation, missions, or flight model are changed. The previously packed local texture atlas is retained. The world geometry still uses the existing streamed tiles; this release does not bake terrain or geographical model tiles.
+
+Verification: 26 focused visual tests passed. A native Chromium portrait test of the actual scenery renderer using an invented 14-link village hierarchy produced 0 visible model tiles with the old mobile profile versus one building tile and one vegetation tile with the new profile. Draws increased from 1 to 3 and triangles from 2 to 3,210; all shaders linked and no GL or page errors occurred. This is a synthetic regression, not a geographic coverage or phone performance benchmark.
+
 ## V30 · Swiss surface detail
 
 Nearby Swiss terrain now retains its aerial-image colour while scanned gravel and rock add fine grain. Rendered buildings use scanned plaster and roof tile over their existing wall, window and roof shapes. These materials are on by default on desktop and mobile, fade out as their detail becomes too small to see, and fall back to the original appearance if the texture pack cannot load. This pass adds no terrain relief or buildings and does not change vegetation or the island renderer. On a high-altitude view the two versions may look identical.

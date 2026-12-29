@@ -1,4 +1,5 @@
 import {createScannedScenery,useScannedScenery} from './scanned-scenery.js'
+import {sceneryDetailProfile} from './scenery-detail-profile.js'
 import {sceneryLayerSettled,visualBusy} from './scenery-readiness.js'
 import {createSwissStreaming} from './swiss-streaming.js'
 import {swissImageryProfile,configureAerialTexture} from './swiss-imagery-quality.js'
@@ -200,8 +201,9 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
     scene.add(tiles.group)
     return tiles
   }
-  buildings = loadGltfTiles(BUILDINGS_URL, device === 'mobile' ? 6 : 2.35, device === 'mobile' ? 12 : 16)
-  if (device === 'desktop') vegetation = loadGltfTiles(VEGETATION_URL, 3.8, 16)
+  const detailProfile=sceneryDetailProfile(device==='mobile')
+  buildings=loadGltfTiles(BUILDINGS_URL,detailProfile.building.errorTarget,detailProfile.building.maxDepth)
+  vegetation=loadGltfTiles(VEGETATION_URL,detailProfile.vegetation.errorTarget,detailProfile.vegetation.maxDepth)
 
   const fieldPositions = Object.values(SWISS_AIRFIELDS).map(field => ({
     ...field, local: swissLocal(field.lat, field.lon, field.elevation + 50),
