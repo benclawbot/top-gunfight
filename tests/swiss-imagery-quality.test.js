@@ -21,7 +21,7 @@ test('GPU filtering is idempotent and preserves source image and color space',()
 test('V24 retains V23 ground photo overlay, facade materials and cockpit presentation',()=>{
  const src=readFileSync(new URL('../src/switzerland-view.js',import.meta.url),'utf8')
  assert.match(src,/const photos=groundPhotos\(/)
- assert.match(src,/dressScenery\(tiles,url===VEGETATION_URL\)/)
+ assert.match(src,/dressScenery\(tiles,url===VEGETATION_URL,scanned\)/)
  assert.match(src,/alpineCockpit\(scene,sourceView\)/)
  assert.match(src,/resolution:imageryProfile.resolution/)
  assert.match(src,/streaming.bindImagery\(imagery,imageOverlay\)/)

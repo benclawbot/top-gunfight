@@ -1,3 +1,4 @@
+import {createScannedScenery} from './scanned-scenery.js'
 import {sceneryLayerSettled,visualBusy} from './scenery-readiness.js'
 import {createSwissStreaming} from './swiss-streaming.js'
 import {swissImageryProfile,configureAerialTexture} from './swiss-imagery-quality.js'
@@ -174,7 +175,8 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
   terrain.registerPlugin(imageOverlay)
   streaming.bindImagery(imagery,imageOverlay)
   scene.add(terrain.group)
-  const photos=groundPhotos(terrain,SWISSIMAGE_URL,device==='mobile')
+  const scanned=new URLSearchParams(globalThis.location?.search).get('scenery')==='scan'?createScannedScenery():null
+  const photos=groundPhotos(terrain,SWISSIMAGE_URL,device==='mobile',scanned)
   terrain.addEventListener('load-model', e => { atmosphere.shadeModel(e.scene); terrainModels++; terrainFailed = false; groundCache.clear() })
   terrain.addEventListener('dispose-model', () => groundCache.clear())
   terrain.addEventListener('load-error', () => { terrainFailed = true })
@@ -192,7 +194,7 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
     tiles.maxDepth = maxDepth
     tiles.fetchOptions = { ...tiles.fetchOptions, mode: 'cors', cache: 'force-cache' }
     tiles.registerPlugin(new GLTFExtensionsPlugin({dracoLoader:draco,autoDispose:false}))
-    dressScenery(tiles,url===VEGETATION_URL)
+    dressScenery(tiles,url===VEGETATION_URL,scanned)
     streaming.bindTiles(tiles,'detail',url===VEGETATION_URL?1250:800)
     addReorientation(tiles)
     scene.add(tiles.group)
@@ -364,12 +366,12 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
       const photosSettled=aerial.settled&&queues&&cockpitSettled
       const signature=[terrain.visibleTiles.size,buildings?.visibleTiles.size||0,
         vegetation?.visibleTiles.size||0,aerial.resident,aerial.unavailable].join(':')
-      return {covered:coverage.covered,terrainSettled,detailsSettled,photosSettled,frameRendered:lastFrameRendered,signature,
+      return {covered:coverage.covered,terrainSettled,detailsSettled,photosSettled:photosSettled&&(scanned?.ready()??true),frameRendered:lastFrameRendered,signature,
         terrainTiles:terrain.visibleTiles.size,detailTiles:(buildings?.visibleTiles.size||0)+(vegetation?.visibleTiles.size||0),
         cockpitSettled,terrainBusy:visualBusy(terrain),detailBusy:visualBusy(buildings)+visualBusy(vegetation),aerial,coverage:{...coverage},failed:terrainFailed}
     },
     get terrainReady() { return terrainModels > 0 },
     get terrainFailed() { return terrainFailed },
-    dispose() { streaming.setActive(false); updatePanel.dispose(); atmosphere.dispose(); photos.dispose(); terrain.dispose(); buildings?.dispose(); vegetation?.dispose(); draco.dispose(); if (!sharedRenderer) renderer.dispose(); status.remove(); if (previewHost || borrowsSourceCanvas) deactivate(); else canvas.remove() },
+    dispose() { streaming.setActive(false); updatePanel.dispose(); atmosphere.dispose(); photos.dispose(); scanned?.dispose(); terrain.dispose(); buildings?.dispose(); vegetation?.dispose(); draco.dispose(); if (!sharedRenderer) renderer.dispose(); status.remove(); if (previewHost || borrowsSourceCanvas) deactivate(); else canvas.remove() },
   }
 }

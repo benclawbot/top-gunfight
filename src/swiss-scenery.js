@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import {SCANNED_GLSL} from './scanned-scenery.js'
 
 // Blend distant 3D detail into the orthophoto before the finite scenery
 // frustum clips it. Near scenery keeps the full original visual density.
@@ -33,7 +34,7 @@ const common=`
   return 1.-smoothstep(width-aa,width+aa,abs(x));
  }
 `
-const buildings=`
+const buildings=(scanned)=>`
  vec3 dpdx=dFdx(worldPoint),dpdy=dFdy(worldPoint);
  vec3 face=normalize(cross(dpdx,dpdy));
  vec3 light=normalize(vec3(.754,.592,-.283));
@@ -47,6 +48,7 @@ const buildings=`
  float seed=.5+.32*sin(ground.x*.047+ground.y*.051)+.17*cos(ground.x*.18-ground.y*.074);
  float detail=1.-smoothstep(1.,7.,footprint);
  vec3 stucco=mix(vec3(.26,.245,.213),vec3(.66,.615,.52),seed);
+ ${scanned?'stucco*=scanDetail(uv/2.3,2.,scanWeight(footprint,.18,1.15));':''}
  vec2 repeatUV=uv/vec2(3.45,3.12);
  vec2 f=fract(repeatUV)-.5;
  float pane=randCell(floor(repeatUV));
@@ -63,6 +65,7 @@ const buildings=`
  vec2 tile=ground*vec2(2.8,4.);
  float seams=band(fract(tile.y)-.5,.042,.038);
  shingles*=1.+(.18*(randCell(floor(tile))-.5)-.26*seams)*(1.-smoothstep(.12,.65,footprint));
+ ${scanned?'shingles*=scanDetail(ground/2.,3.,scanWeight(footprint,.20,1.15));':''}
  vec3 facade=mix(wall,shingles,roof);
  facade*=vec3(.36,.418,.51)+sun*vec3(.96,.82,.65);
  diffuseColor.rgb=facade;
@@ -76,7 +79,7 @@ const trees=`
  diffuseColor.rgb=leaf*(vec3(.57,.67,.76)+vec3(1.04,.99,.79)*sun);
 `
 
-export function dressScenery(tiles,forest){
+export function dressScenery(tiles,forest,scanned){
  tiles.registerPlugin({name:'SWISS_SURFACES',processTileModel(scene){
   const materials=new Map()
   scene.traverse(node=>{
@@ -84,12 +87,13 @@ export function dressScenery(tiles,forest){
    function surface(source){
     if(materials.has(source))return materials.get(source)
     const m=new THREE.MeshBasicMaterial({side:source.side,fog:true})
-    m.customProgramCacheKey=()=>forest?'trees-distance-v28':'facades-distance-v28'
+    m.customProgramCacheKey=()=>forest?'trees-distance-v28':scanned?'facades-scanned-candidate':'facades-distance-v28'
     m.onBeforeCompile=shader=>{
      shader.vertexShader='varying vec3 worldPoint;\n'+shader.vertexShader.replace(
       '#include <project_vertex>',`#include <project_vertex>
        worldPoint=cameraPosition+mvPosition.xyz*mat3(viewMatrix);`)
-     shader.fragmentShader=common+shader.fragmentShader.replace('#include <color_fragment>',forest?trees:buildings).replace('#include <dithering_fragment>',sceneryDistanceGLSL(forest)+'\n#include <dithering_fragment>')
+     if(!forest&&scanned) Object.assign(shader.uniforms,scanned.uniforms)
+     shader.fragmentShader=common+(!forest&&scanned?SCANNED_GLSL:'')+shader.fragmentShader.replace('#include <color_fragment>',forest?trees:buildings(!!scanned)).replace('#include <dithering_fragment>',sceneryDistanceGLSL(forest)+'\n#include <dithering_fragment>')
     }
     materials.set(source,m)
     return m
