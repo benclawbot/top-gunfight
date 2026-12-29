@@ -80,11 +80,13 @@ vec3 mist(vec3 surface,vec3 n,float d){
  float span=abs(endHeight-altitude)/1650.;
  float density=exp(-min(altitude,endHeight)/1650.)*(span<.001?1.:(1.-exp(-span))/span);
  float range=max(0.,d-160.);
- vec3 optical=range*(vec3(.000016,.000023,.000034)+vec3(.000033)*density);
- vec3 air=1.-exp(-optical);
+ // Separate height-dependent aerosol from the weaker molecular extinction;
+ // composite transmittance in approximate linear light, not display RGB.
+ vec3 optical=range*(vec3(.000007,.000012,.000021)+vec3(.000027)*density);
+ vec3 transmittance=exp(-optical);
  float mu=max(0.,dot(n,sun));
- vec3 haze=mix(horizon(n),vec3(.99,.86,.69),.12*pow(mu,11.)*density);
- return mix(surface,haze,air);
+ vec3 haze=mix(horizon(n),vec3(.99,.84,.62),.30*pow(mu,12.)*density);
+ return sqrt(max(vec3(0.),surface*surface*transmittance+haze*haze*(1.-transmittance)));
 }
 // Band-limited directional swell. Display only: the water mesh and depth
 // remain unchanged. Fade subpixel waves by their phase footprint, not distance.
@@ -207,7 +209,7 @@ void main(){
     c*=1.+(grain.g-.4)*.84+(canopy-.3)*.17;
     vec3 crags=texture(rock,mountainUV*.29+vec2(.4,.1),-.6).rgb;
     float relief=clamp(.015+1.02*outcrop.g+1.09*crags.g,.54,1.44);
-    c*=mix(1.,relief,hills*(1.-forest*.64));
+    c*=mix(1.,relief,hills*(1.-forest*.64)*(1.-cliffDetail*.42));
     float mineral=dot(stratum,vec3(.22,.67,.11));
     c*=mix(1.,clamp(.69+.75*mineral,.68,1.23),exposed*.62);
     float mineralLuma=dot(c,vec3(.22,.67,.11));
@@ -224,8 +226,16 @@ void main(){
     c*=mix(1.,clamp(.26+grain.g*1.58+.14*outcrop.g,.42,1.3),forest*hills);
     c=mix(c,c*vec3(.895,.956,1.08),hills*(1.-forest));
     c*=mix(vec3(1.037,1.,.923),vec3(.88,1.018,.79),forest*hills);
-    c*=1.-vec3(.5,.4,.31)*shadow;
-    c*=1.-vec3(.64,.54,.42)*(1.-cityLight(pos,.65));
+    // Layer a calibrated warm direct / cool indirect fill response over
+    // existing baked topographic illumination; no new sun or geometry.
+    vec3 geomN=slopeN*(slopeN.y<0.?-1.:1.);
+    float sunFacing=smoothstep(-.15,.82,dot(geomN,sun));
+    vec3 incident=mix(vec3(.59,.71,.86),vec3(1.38,1.23,1.02),sunFacing);
+    float reliefWeight=hills*mix(.78,1.,exposed)*(1.-snow*.3);
+    c*=mix(vec3(1.),incident,reliefWeight);
+    // Cloud shadows attenuate direct light but retain the blue hemispheric fill.
+    c*=mix(vec3(1.),vec3(.53,.65,.79),shadow);
+    c*=mix(vec3(.45,.54,.66),vec3(1.),cityLight(pos,.65));
   }
   c*=1.-vec3(.54,.44,.34)*(1.-jetLight(pos));
   float edge=smoothstep(.41,.499,max(abs(st.x-.5),abs(st.y-.5)));

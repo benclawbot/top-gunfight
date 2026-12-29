@@ -3845,14 +3845,15 @@ vec3 visualHorizon(vec3 n){
  float f=max(0.,dot(n,visualSun));
  // A Rayleigh-like blue horizon plus a warm, directional aerosol lobe.
  // Shared by reflections and the cloud renderer; neutral opposite the sun.
- float aerosol=pow(f,4.)*.57+pow(f,18.)*.20;
- return mix(vec3(.652,.787,.910),vec3(.99,.928,.815),aerosol);
+ // Broad molecular scattering and a narrower forward aerosol phase.
+ float aerosol=pow(f,5.)*.52+pow(f,32.)*.31;
+ return mix(vec3(.593,.736,.889),vec3(.99,.903,.755),aerosol);
 }
 vec3 visualSkyBase(vec3 n, sampler2D skyMap, float altitude){
  float y=clamp(n.y,0.,1.),a=smoothstep(1600.,10900.,altitude);
- vec3 zenith=mix(vec3(.128,.398,.703),vec3(.060,.228,.495),a);
+ vec3 zenith=mix(vec3(.090,.337,.665),vec3(.044,.188,.442),a);
  vec3 h=visualHorizon(n);
- float molecular=1.-exp(-3.05*y);
+ float molecular=1.-exp(-3.65*y);
  float sunward=pow(max(0.,dot(n,visualSun)),6.);
  vec3 c=mix(h,zenith,molecular);
  c=mix(c,vec3(.89,.794,.65),.10*sunward*exp(-6.*y));
@@ -3866,7 +3867,10 @@ vec3 visualSkyBase(vec3 n, sampler2D skyMap, float altitude){
 vec3 visualSky(vec3 n,sampler2D skyMap,float altitude){
  vec3 c=visualSkyBase(n,skyMap,altitude);
  float l=max(0.,dot(n,visualSun));
- return c+vec3(1.,.89,.72)*(.13*pow(l,15.)+.23*pow(l,211.)+1.12*pow(l,4620.));
+ // Broad aerosol halo and narrow angular solar disk, not an oversized glow.
+ float angularWidth=max(.000008,fwidth(l));
+ float disk=smoothstep(.999975-angularWidth,.999975+angularWidth,l);
+ return c+vec3(1.,.865,.655)*(.13*pow(l,24.)+.17*pow(l,320.)+1.12*disk);
 }
 `,Yt=72,Nt=36,oA=72,fA=3,fg=.754/.592,Eg=-.283/.592,dg=A=>A*A*(3-2*A),ug;function Fo(){if(ug)return ug;let A=a=>Math.min(1,Math.max(0,a)),e=719,t=()=>(e=Math.imul(e,1664525)+1013904223>>>0)/4294967296,i=Float32Array.from({length:32768},()=>t()-.5);function n(a,Q,l){let c=Math.floor(a),h=Math.floor(Q),g=Math.floor(l),D=dg(a-c),u=dg(Q-h),B=dg(l-g),d=c&31,E=c+1&31,f=(h&31)*32,w=(h+1&31)*32,C=(g&31)*1024,m=(g+1&31)*1024;return((i[d+f+C]*(1-D)+i[E+f+C]*D)*(1-u)+(i[d+w+C]*(1-D)+i[E+w+C]*D)*u)*(1-B)+((i[d+f+m]*(1-D)+i[E+f+m]*D)*(1-u)+(i[d+w+m]*(1-D)+i[E+w+m]*D)*u)*B}let s=new Uint8Array(Yt*Nt*oA*fA*2),r=[],o=Yt*Nt;for(let a=0;a<fA;a++){let Q=a*o*oA,l=[],c=[{spread:1,depth:.86,top:.5,base:.17},{spread:.92,depth:1,top:.63,base:.15},{spread:1.15,depth:1.06,top:.43,base:.22}][a];l.push([.47,c.top,.52,.136],[.53,.35,.45,.154]);for(let D=0;D<11;D++){let u=D*2.39996+a*.85,B=.19+.13*t();l.push([.5+Math.cos(u)*B*c.spread,.3+t()*.21,.5+Math.sin(u)*B*c.depth,.045+.036*t()])}for(let D=0;D<29;D++){let u=t()*6.283,B=.09+.31*t(),d=.5+B*Math.cos(u)*c.spread,E=.5+B*Math.sin(u)*c.depth,f=.25+t()*(c.top+.08-.81*B);l.push([d,f,E,.045+t()*(.156-.25*B)])}let h=new Float32Array(o*oA),g=new Float32Array(12544);for(let D=1;D<oA-1;D++)for(let u=2;u<Nt-1;u++)for(let B=1;B<Yt-1;B++){let d=B/Yt,E=u/Nt,f=D/oA,w=-1;for(let T=0;T<l.length;T++){let L=l[T],_=d-L[0],W=(E-L[1])*.58,z=f-L[2];w=Math.max(w,L[3]-Math.sqrt(_*_+W*W+z*z))}if(w<-.1)continue;let C=B+Yt*u+o*D,m=d*5+a*7,I=E*2.7,F=f*5,k=.42*n(m*.86+7,I*.91,F*.86-4),p=.155*n(m+k,I,F-k)+.105*n(2.23*m,2.38*I,2.23*F)+.073*n(m*5,I*5,F*5),M=.078*(Math.abs(n(m*8.2,I*8.2,F*8.2))+.48*Math.abs(n(m*14,I*14,F*14))),H=Math.min(w+p-M,(E-c.base)*.48+p*.36,(.88-E)*.51+p*.52),U=A((H+.022)*13)*A(Math.min(d,1-d,f,1-f,E,1-E)*7.5)**1.5;h[C]=U,s[(Q+C)*2]=Math.round(255*U);let y=Math.round(B+20-(u-18)*fg),b=Math.round(D+20-(u-18)*Eg);y>=0&&y<112&&b>=0&&b<112&&(g[y+b*112]+=U*.16)}for(let D=0;D<oA;D++)for(let u=0;u<Nt;u++)for(let B=0;B<Yt;B++){let d=0;for(let E=1;u+E<Nt;E+=1+(E>>3)){let f=Math.round(B+E*fg),w=Math.round(D+E*Eg);if(f<0||f>=Yt||w<0||w>=oA)break;d+=h[f+Yt*(u+E)+o*w]*(1+(E>>3))}s[2*(Q+B+u*Yt+D*o)+1]=Math.round(255*Math.exp(-.331*d))}r.push(g)}return ug={pixels:s,maps:r}}var NQ=`precision highp float;
 uniform vec4 rect;
@@ -3932,12 +3936,12 @@ void main(){
  // Warm direct sunlight and a cooler sky-filled underside. The powder term
  // approximates multiple scattering, avoiding both black cores and clipped white blobs.
  float up=ambient/alpha,lit=sun/alpha,dense=powder/alpha;
- vec3 c=mix(vec3(.341,.402,.491),vec3(.619,.696,.782),up);
+ vec3 c=mix(vec3(.282,.357,.465),vec3(.598,.688,.803),up);
  c+=vec3(.127,.141,.157)*dense;
- c+=vec3(.545,.516,.455)*lit*(.91+.37*forwardScatter+.09*backScatter);
+ c+=vec3(.565,.516,.424)*lit*(.91+.37*forwardScatter+.09*backScatter);
  c+=vec3(.10,.075,.04)*forwardScatter*(1.-dense);
  float m=max(0.,mu);
- vec3 horizon=mix(vec3(.652,.787,.910),vec3(.99,.928,.815),pow(m,4.)*.57+pow(m,18.)*.20);
+ vec3 horizon=mix(vec3(.593,.736,.889),vec3(.99,.903,.755),pow(m,5.)*.52+pow(m,32.)*.31);
  c=mix(c,horizon,1.-exp(-.000030*z));
  // Roll off highlights softly; preserve texture in the sunlit tops.
  c=c/(1.+max(vec3(0.),c-.88)*.55);
@@ -4100,11 +4104,13 @@ vec3 mist(vec3 surface,vec3 n,float d){
  float span=abs(endHeight-altitude)/1650.;
  float density=exp(-min(altitude,endHeight)/1650.)*(span<.001?1.:(1.-exp(-span))/span);
  float range=max(0.,d-160.);
- vec3 optical=range*(vec3(.000016,.000023,.000034)+vec3(.000033)*density);
- vec3 air=1.-exp(-optical);
+ // Separate height-dependent aerosol from the weaker molecular extinction;
+ // composite transmittance in approximate linear light, not display RGB.
+ vec3 optical=range*(vec3(.000007,.000012,.000021)+vec3(.000027)*density);
+ vec3 transmittance=exp(-optical);
  float mu=max(0.,dot(n,sun));
- vec3 haze=mix(horizon(n),vec3(.99,.86,.69),.12*pow(mu,11.)*density);
- return mix(surface,haze,air);
+ vec3 haze=mix(horizon(n),vec3(.99,.84,.62),.30*pow(mu,12.)*density);
+ return sqrt(max(vec3(0.),surface*surface*transmittance+haze*haze*(1.-transmittance)));
 }
 // Band-limited directional swell. Display only: the water mesh and depth
 // remain unchanged. Fade subpixel waves by their phase footprint, not distance.
@@ -4227,7 +4233,7 @@ void main(){
     c*=1.+(grain.g-.4)*.84+(canopy-.3)*.17;
     vec3 crags=texture(rock,mountainUV*.29+vec2(.4,.1),-.6).rgb;
     float relief=clamp(.015+1.02*outcrop.g+1.09*crags.g,.54,1.44);
-    c*=mix(1.,relief,hills*(1.-forest*.64));
+    c*=mix(1.,relief,hills*(1.-forest*.64)*(1.-cliffDetail*.42));
     float mineral=dot(stratum,vec3(.22,.67,.11));
     c*=mix(1.,clamp(.69+.75*mineral,.68,1.23),exposed*.62);
     float mineralLuma=dot(c,vec3(.22,.67,.11));
@@ -4244,8 +4250,16 @@ void main(){
     c*=mix(1.,clamp(.26+grain.g*1.58+.14*outcrop.g,.42,1.3),forest*hills);
     c=mix(c,c*vec3(.895,.956,1.08),hills*(1.-forest));
     c*=mix(vec3(1.037,1.,.923),vec3(.88,1.018,.79),forest*hills);
-    c*=1.-vec3(.5,.4,.31)*shadow;
-    c*=1.-vec3(.64,.54,.42)*(1.-cityLight(pos,.65));
+    // Layer a calibrated warm direct / cool indirect fill response over
+    // existing baked topographic illumination; no new sun or geometry.
+    vec3 geomN=slopeN*(slopeN.y<0.?-1.:1.);
+    float sunFacing=smoothstep(-.15,.82,dot(geomN,sun));
+    vec3 incident=mix(vec3(.59,.71,.86),vec3(1.38,1.23,1.02),sunFacing);
+    float reliefWeight=hills*mix(.78,1.,exposed)*(1.-snow*.3);
+    c*=mix(vec3(1.),incident,reliefWeight);
+    // Cloud shadows attenuate direct light but retain the blue hemispheric fill.
+    c*=mix(vec3(1.),vec3(.53,.65,.79),shadow);
+    c*=mix(vec3(.45,.54,.66),vec3(1.),cityLight(pos,.65));
   }
   c*=1.-vec3(.54,.44,.34)*(1.-jetLight(pos));
   float edge=smoothstep(.41,.499,max(abs(st.x-.5),abs(st.y-.5)));

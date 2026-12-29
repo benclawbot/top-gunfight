@@ -17,14 +17,15 @@ vec3 visualHorizon(vec3 n){
  float f=max(0.,dot(n,visualSun));
  // A Rayleigh-like blue horizon plus a warm, directional aerosol lobe.
  // Shared by reflections and the cloud renderer; neutral opposite the sun.
- float aerosol=pow(f,4.)*.57+pow(f,18.)*.20;
- return mix(vec3(.652,.787,.910),vec3(.99,.928,.815),aerosol);
+ // Broad molecular scattering and a narrower forward aerosol phase.
+ float aerosol=pow(f,5.)*.52+pow(f,32.)*.31;
+ return mix(vec3(.593,.736,.889),vec3(.99,.903,.755),aerosol);
 }
 vec3 visualSkyBase(vec3 n, sampler2D skyMap, float altitude){
  float y=clamp(n.y,0.,1.),a=smoothstep(1600.,10900.,altitude);
- vec3 zenith=mix(vec3(.128,.398,.703),vec3(.060,.228,.495),a);
+ vec3 zenith=mix(vec3(.090,.337,.665),vec3(.044,.188,.442),a);
  vec3 h=visualHorizon(n);
- float molecular=1.-exp(-3.05*y);
+ float molecular=1.-exp(-3.65*y);
  float sunward=pow(max(0.,dot(n,visualSun)),6.);
  vec3 c=mix(h,zenith,molecular);
  c=mix(c,vec3(.89,.794,.65),.10*sunward*exp(-6.*y));
@@ -38,7 +39,10 @@ vec3 visualSkyBase(vec3 n, sampler2D skyMap, float altitude){
 vec3 visualSky(vec3 n,sampler2D skyMap,float altitude){
  vec3 c=visualSkyBase(n,skyMap,altitude);
  float l=max(0.,dot(n,visualSun));
- return c+vec3(1.,.89,.72)*(.13*pow(l,15.)+.23*pow(l,211.)+1.12*pow(l,4620.));
+ // Broad aerosol halo and narrow angular solar disk, not an oversized glow.
+ float angularWidth=max(.000008,fwidth(l));
+ float disk=smoothstep(.999975-angularWidth,.999975+angularWidth,l);
+ return c+vec3(1.,.865,.655)*(.13*pow(l,24.)+.17*pow(l,320.)+1.12*disk);
 }
 `
 
@@ -174,12 +178,12 @@ void main(){
  // Warm direct sunlight and a cooler sky-filled underside. The powder term
  // approximates multiple scattering, avoiding both black cores and clipped white blobs.
  float up=ambient/alpha,lit=sun/alpha,dense=powder/alpha;
- vec3 c=mix(vec3(.341,.402,.491),vec3(.619,.696,.782),up);
+ vec3 c=mix(vec3(.282,.357,.465),vec3(.598,.688,.803),up);
  c+=vec3(.127,.141,.157)*dense;
- c+=vec3(.545,.516,.455)*lit*(.91+.37*forwardScatter+.09*backScatter);
+ c+=vec3(.565,.516,.424)*lit*(.91+.37*forwardScatter+.09*backScatter);
  c+=vec3(.10,.075,.04)*forwardScatter*(1.-dense);
  float m=max(0.,mu);
- vec3 horizon=mix(vec3(.652,.787,.910),vec3(.99,.928,.815),pow(m,4.)*.57+pow(m,18.)*.20);
+ vec3 horizon=mix(vec3(.593,.736,.889),vec3(.99,.903,.755),pow(m,5.)*.52+pow(m,32.)*.31);
  c=mix(c,horizon,1.-exp(-.000030*z));
  // Roll off highlights softly; preserve texture in the sunlit tops.
  c=c/(1.+max(vec3(0.),c-.88)*.55);

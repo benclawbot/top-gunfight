@@ -29,3 +29,10 @@ The [complete guide](https://www.itsflxkzy.com/free/jet-prompts/?s=yt-jet) discl
 - Test low-angle illumination around 10° as a separately benchmarked artistic look: keep all environment, illumination, shadow and cloud projections coordinated. Height fog can use a closed-form extinction integral or reduced-resolution, shadow-conditioned ray marching.
 - Brownian/Perlin-Worley density and precomputed cloud light attenuation can be baked and sampled with bounded volumes. Motion-vector blur and grading are final effects; never blur the actual dashboard/HUD to imitate a recording.
 - Measure each effect independently on the target device and reduce sample/texture cost before compromising visible quality. No blanket claim that a cinematic offline render runs at 60 FPS.
+
+## Cinematic master prompt: real-time adaptation
+
+- First capture a matched reference camera, preserve silhouettes, layout, readability and input. Compare fixed-camera views as well as moving scenes. Retain gameplay HUD; optional clean screenshots may hide it explicitly.
+- Establish one shared sky/light direction, consistent surface response and atmospheric scattering. Preserve baked GI and precomputed AO where useful; use warm direct and cooler hemispheric fill, calibrated material roughness, natural contact shadows, and approximate linear-light atmospheric transmittance. Dynamic GI and expensive ray tracing are not requirements.
+- Keep natural material detail: restrained edge wear, layered roughness and resolved micro-normal detail. Use derivative or mip-based filtering to limit shimmer, bounded reflection/particle budgets and appropriate distance fades. Sun disks and highlights should be angularly filtered; keep bloom restrained and don't add heavy lens effects during play.
+- Record evidence from native renders or gameplay captures accurately. A native material fixture is not a playable screenshot. Track frame time percentiles, draw calls, memory and actual hardware FPS before claiming performance. Avoid expensive new passes without measured benefit, retain cheap fallback profiles, and roll back regressions.

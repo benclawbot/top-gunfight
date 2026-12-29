@@ -11,6 +11,10 @@ The mission catalog includes **20 Swiss sorties** across 18 named airfields, wit
 All aircraft still have adjustable cockpit and chase views with separate zoom levels, plus the existing cannon, missile, flare, head-tracking and throttle controls.
 
 
+## V45 · Cinematic daylight and atmospheric separation
+
+Warmer directional surface illumination, cool indirect fill and cloud shadow, bounded sun halo, coordinated richer sky/cloud color, and approximate linear-light aerial perspective. Less dominant repeated cliff shading. No new render passes, texture assets, changes to terrain geometry, or changes to gameplay. [Matched native scenery checks](docs/cinematic-visual-pass-v45.md). Physical-device FPS has not been measured.
+
 ## V44 · Eroded landscape and spectral water
 
 One million offline erosion droplets for visual terrain relief, real CC0 cliff albedo/normal/AO, 60-mode directional ocean spectrum, lake optics and altitude-dependent atmospheric extinction. Existing game geometry and gameplay unchanged. [Visual pass notes](docs/tutorial-visual-pass.md) · [Reusable rendering skill](skills/rendering/SKILL.md).
