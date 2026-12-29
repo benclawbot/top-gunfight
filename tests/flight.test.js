@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import {FREE,CONTINUOUS,flightPrefs,Duel,vec,forward,qrot,rad,field,lineVisible,cloudbank,local} from '../src/sim.js'
+import {FREE,CONTINUOUS,SWISS_FREE,flightPrefs,Duel,vec,forward,qrot,rad,field,lineVisible,cloudbank,local} from '../src/sim.js'
 import {Gaze} from '../src/view.js'
 import {Controller} from '../src/pad.js'
 import {loadoutFor} from '../src/missions.js'
@@ -144,6 +144,28 @@ test('above clouds levels out in free flight and pilot inputs immediately overri
   let t=new Duel({mode:FREE,entry:2,air},terrain)
   t.step(1/120,{pitch:.25});assert.equal(t.initialAssist,false)
  }
+})
+
+test('Switzerland free flight starts above the Swiss terrain and stays open ended',()=>{
+ const s=new Duel({mode:SWISS_FREE,switzerland:true,airframeId:'fa-18f'},()=>510)
+ assert.equal(s.continuous,true)
+ assert.ok(s.a.p.y>2000)
+ assert.ok(Math.abs(s.a.p.x)<180000&&Math.abs(s.a.p.z)<180000)
+ assert.equal(s.cfg.switzerland,true)
+ simulate(s,365)
+ assert.equal(s.outcome,null)
+})
+
+test('Swiss sortie starts and recovers on its selected runway axis',()=>{
+ const s=new Duel({mode:4,switzerland:true,missionId:'rhone-watch',airframeId:'fa-18f',bogeys:1,loadout:loadoutFor('rhone-watch','fa-18f').selected},()=>500)
+ assert.equal(s.runway.id,'LSGS')
+ assert.equal(s.runway.runway,'07/25')
+ assert.ok(s.a.gear)
+ assert.ok(Math.abs(s.a.p.x-s.recovery.x)<1&&Math.abs(s.a.p.z-s.recovery.z)<1)
+ s.phase='recovery';s.a.speed=78;s.a.p.copy(s.recovery);s.a.p.y=502
+ s.a.q=qrot(0,Math.PI-s.runway.heading*rad,0)
+ s.a.v=forward(s.a.q).multiplyScalar(s.a.speed)
+ assert.equal(s.canRecover(),true)
 })
 test('a win brings in a new rival without moving the survivor to spawn',()=>{
  const s=new Duel({mode:CONTINUOUS,entry:3,round:1},terrain)

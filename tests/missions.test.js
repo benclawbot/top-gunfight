@@ -1,15 +1,29 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {AIRFRAMES,MISSIONS,STORES,availableAircraft,difficultyFor,loadoutFor,missionById} from '../src/missions.js'
+import {SWISS_MISSIONS} from '../src/switzerland.js'
 
 test('the mission catalog uses supplied aircraft assets and has valid aircraft references',()=>{
- assert.equal(MISSIONS.length,5)
+ assert.equal(MISSIONS.length,25)
+ assert.equal(SWISS_MISSIONS.length,20)
  for(const mission of MISSIONS){
   assert.ok(mission.aircraft.length)
   assert.ok(mission.loadout.length)
   for(const id of mission.aircraft)assert.ok(AIRFRAMES[id],`${mission.id} references ${id}`)
  }
  assert.equal(availableAircraft(missionById('deck-shield'))[0].carrier,true)
+})
+
+test('Swiss missions use named airfields, real runway designators and role-matched loadouts',()=>{
+ assert.equal(new Set(SWISS_MISSIONS.map(m=>m.id)).size,20)
+ for(const mission of SWISS_MISSIONS){
+  assert.ok(mission.airfield.id.startsWith('LS')||mission.airfield.id==='LSTS')
+  assert.match(mission.airfield.runway,/^\d{2}\/\d{2}$/)
+  assert.ok(mission.airfield.length>=800)
+  assert.ok(mission.target.lat>=45.7&&mission.target.lat<=47.9)
+  assert.ok(mission.target.lon>=5.8&&mission.target.lon<=10.6)
+  assert.equal(loadoutFor(mission.id,mission.aircraft[0]).valid,true,mission.id)
+ }
 })
 
 test('air defense, precision and stand-off loadouts select compatible supplied stores',()=>{

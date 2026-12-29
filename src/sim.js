@@ -1,5 +1,6 @@
 import {Vector3 as V,Quaternion as Q,Euler} from 'three'
 import {AIRFRAMES,missionById} from './missions.js'
+import {SWISS_AIRFIELDS,swissLocal} from './switzerland.js'
 export {V,Q,Euler}
 export const pi=Math.PI,rad=pi/180,clamp=(n,a=-1,b=1)=>Math.max(a,Math.min(b,n)),sat=n=>clamp(n,0,1),blend=(a,b,t)=>a+(b-a)*t,damp=(a,b,k,dt)=>blend(a,b,1-Math.exp(-dt*k)),vec=(x,y,z)=>new V(x,y,z),qrot=(x,y,z)=>new Q().setFromEuler(new Euler(x,y,z,'YXZ')),forward=q=>vec(0,0,-1).applyQuaternion(q)
 export function field(arr){
@@ -42,7 +43,7 @@ function fly(a,u,dt,assist){
  a.rpm=damp(a.rpm,a.power,2.4,dt)
  a.fuel=Math.max(0,a.fuel-dt*(.03+a.rpm*.07+Math.max(0,a.rpm-1)*1.3))
  a.sweep=damp(a.sweep,sat((s-152)/183),.95,dt)
- let lift=sat((s-stall)/(horn?96:110)),rate=(horn?.55:.49)*lift*clamp(222/s,.58,1.15)*(performance.turn||1)*(1-.55*a.tail)
+ let lift=sat((s-stall)/(a.gear?22:horn?96:110)),rate=(horn?.55:.49)*lift*clamp(222/s,.58,1.15)*(performance.turn||1)*(1-.55*a.tail)
  let pull=clamp(u.pitch||0)
  let bank=vec(1,0,0).applyQuaternion(a.q).y
  let rr=-(u.roll||0)*(horn?2.45:2.16)*(performance.roll||1)*(.26+.74*lift)+a.wing*.32
@@ -72,7 +73,7 @@ export function wingWake(p,t){
  const tipAt=side=>vec(X*side,.27,Z).applyQuaternion(p.q).add(p.p)
  return {t,left:tipAt(-1),right:tipAt(1),strength:sat((Math.abs(p.g)-3.4)/3.3)*sat((p.speed-85)/88)}
 }
-export const FREE=2, CONTINUOUS=3, MISSION=4
+export const FREE=2, CONTINUOUS=3, MISSION=4, SWISS_FREE=5
 function performanceFor(id){const airframe=AIRFRAMES[id];return {...(airframe?.flightModel||{}),maxMach:airframe?.maxMach||2}}
 export function flightPrefs(saved={}){
  // Single duels used to be the default, so old saves contain mode 0 even
@@ -92,13 +93,13 @@ function levelControl(p,ground,goal){
 export class Duel{
  constructor(cfg={},ground=()=>0){
  this.cfg=cfg;this.ground=ground;this.time=0;this.effects=[];this.shots=[];this.events=[];this.seed=random(82+(cfg.round||0)*17);this.n=0;this.lost=0;this.near=false;this.until=0;this.message='';this.outcome=null;this.hits=0;this.decoys=0;this.gunHits=0;this.fin=0;this.cause='';this.lastSeen=null;this.dry=0
- this.continuous=cfg.mode===CONTINUOUS||cfg.mode===FREE
+ this.continuous=cfg.mode===CONTINUOUS||cfg.mode===FREE||cfg.mode===SWISS_FREE
  this.wins=0;this.losses=0;this.waveStart=0;this.life=0;this.waves=1;this.kill=false
  // Mission sorties begin on a launch surface. Give the player a brief
  // takeoff climb, including in expert mode, so an idle frame or controller
  // deadzone cannot drive the aircraft into the runway before they can act.
- this.initialAssist=!!cfg.missionId||cfg.mode===FREE&&!cfg.expert&&(cfg.entry===1||cfg.entry===2)
- let low=cfg.entry===1,high=cfg.entry===2,pursuit=cfg.entry===3,free=cfg.mode===2,alt=low?145:high?4160:pursuit?1320:1680
+ this.initialAssist=!!cfg.missionId||cfg.mode===FREE&&!cfg.expert&&(cfg.entry===1||cfg.entry===2)||cfg.mode===SWISS_FREE
+ let low=cfg.entry===1,high=cfg.entry===2,pursuit=cfg.entry===3,free=cfg.mode===FREE||cfg.mode===SWISS_FREE,alt=low?145:high?4160:pursuit?1320:1680
  let x=low?-240:high?4890:560,z=low?1450:high?3490:3020
  this.a=plane(cfg.air||0,x,alt,z,low?-.16:high?-.13:0,low?-1.05:high?-.43:0)
  this.b=plane(cfg.air?0:1,x+(free?35:pursuit?7:low?90:180),alt+(free?6:pursuit?2:68),z-(free?95:pursuit?345:low?2200:4950),free||pursuit?0:pi)
@@ -107,16 +108,30 @@ export class Duel{
  this.a.q=qrot(-.46,-.13,-.43);this.a.v=forward(this.a.q).multiplyScalar(this.a.speed)
  this.b.p.set(4900,4090,3398);this.b.q=qrot(-.4,.28,.8);this.b.v=forward(this.b.q).multiplyScalar(260)
  }
+ if(cfg.switzerland&&cfg.mode===SWISS_FREE){
+  const field=SWISS_AIRFIELDS[cfg.fieldId]||SWISS_AIRFIELDS.payerne,point=swissLocal(field.lat,field.lon,0),floor=this.ground(point.x,point.z)
+  this.a=plane(cfg.air||0,point.x,floor+2200,point.z,Math.PI-field.heading*rad)
+  this.a.speed=205;this.a.v=forward(this.a.q).multiplyScalar(this.a.speed);this.a.power=.84;this.a.rpm=.84
+  this.b=plane(cfg.air?0:1,point.x+220, floor+2325, point.z+480, Math.PI-field.heading*rad+.06)
+  this.b.speed=203;this.b.v=forward(this.b.q).multiplyScalar(this.b.speed);this.b.power=.83;this.b.rpm=.83
+ }
  if(cfg.missionId){
   this.mission=missionById(cfg.missionId);this.phase='combat';this.missionTotal=cfg.bogeys||1;this.missionRemaining=this.missionTotal;this.missionKills=0
-  const carrier=this.mission.launch==='carrier',base=carrier?vec(3500,10,5000):vec(-602,this.ground(-602,2200)+12,2200)
-  this.a=plane(cfg.air||0,base.x,base.y,base.z,0);this.a.speed=120;this.a.v=forward(this.a.q).multiplyScalar(this.a.speed);this.a.power=.82;this.a.rpm=.82;this.a.gear=true
+  const carrier=this.mission.launch==='carrier',swiss=this.mission.switzerland,field=swiss?this.mission.airfield:null
+  const runwayPoint=swiss?swissLocal(field.lat,field.lon,0):null
+  const base=swiss?vec(runwayPoint.x,this.ground(runwayPoint.x,runwayPoint.z)+14,runwayPoint.z):carrier?vec(3500,10,5000):vec(-602,this.ground(-602,2200)+12,2200)
+  const runwayYaw=swiss?Math.PI-field.heading*rad:0
+  this.a=plane(cfg.air||0,base.x,base.y,base.z,runwayYaw);this.a.speed=120;this.a.v=forward(this.a.q).multiplyScalar(this.a.speed);this.a.power=.82;this.a.rpm=.82;this.a.gear=true
   this.a.msl=0;this.a.bombs=0;this.a.flares=0
-  this.b=plane(cfg.air?0:1,base.x,base.y+520,base.z-3200,pi);this.b.speed=208;this.b.v=forward(this.b.q).multiplyScalar(this.b.speed);this.b.lock=true
+  const target=swiss?swissLocal(this.mission.target.lat,this.mission.target.lon,0):null
+  const objectivePoint=swiss?vec(target.x,this.ground(target.x,target.z)+55,target.z):null
+  const threatPoint=swiss?vec(target.x+5200,objectivePoint.y+640,target.z-4800):null
+  this.b=swiss?plane(cfg.air?0:1,threatPoint.x,threatPoint.y,threatPoint.z,runwayYaw+pi):plane(cfg.air?0:1,base.x,base.y+520,base.z-3200,pi)
+  this.b.speed=208;this.b.v=forward(this.b.q).multiplyScalar(this.b.speed);this.b.lock=true
   this.bogeys=[this.b]
   const formation=[[-760,-180,-680],[820,260,-1130],[1180,-110,-510]]
   for(let i=1;i<Math.min(this.missionTotal,4);i++){
-   const [dx,dy,dz]=formation[i-1],wing=plane(cfg.air?0:1,base.x+dx,base.y+520+dy,base.z-3200+dz,pi+(i%2?.12:-.12))
+   const [dx,dy,dz]=formation[i-1],origin=swiss?threatPoint:base,wing=plane(cfg.air?0:1,origin.x+dx,origin.y+(swiss?0:520)+dy,origin.z+(swiss?0:-3200)+dz,runwayYaw+pi+(i%2?.12:-.12))
    wing.speed=202+i*4;wing.v=forward(wing.q).multiplyScalar(wing.speed);wing.lock=true;wing.modelId=i%2?'f-22':'su-35';this.bogeys.push(wing)
   }
   for(const item of cfg.loadout||[]){
@@ -128,17 +143,28 @@ export class Duel{
   this.a.airWeaponId=(cfg.loadout||[]).find(item=>['air-to-air-medium','air-to-air-short'].includes(item.role)&&item.store)?.store.id||null
   this.a.groundWeaponId=(cfg.loadout||[]).find(item=>['guided-bomb','unguided-bomb','stand-off'].includes(item.role)&&item.store)?.store.id||null
   this.a.groundWeaponRole=(cfg.loadout||[]).find(item=>['guided-bomb','unguided-bomb','stand-off'].includes(item.role))?.role||null
-  this.objective=this.mission.role==='precision-strike'||this.mission.role==='stand-off-strike'
+  this.objective=swiss
+   ?{name:this.mission.objectiveName||'SWISS RANGE',p:objectivePoint,radius:220,defend:!['precision-strike','stand-off-strike'].includes(this.mission.role),destroyed:false}
+   :this.mission.role==='precision-strike'||this.mission.role==='stand-off-strike'
    ?{name:'MARKED STRIKE SITE',p:vec(-35,105,1245),radius:180,defend:false,destroyed:false}
    :{name:this.mission.protect==='carrier'?'USS ENTERPRISE':this.mission.protect==='airfield'?'ISLAND AIRFIELD':'FRIENDLY FLIGHT',p:carrier?vec(3500,10,5000):vec(-602,10,1040),radius:260,defend:true,destroyed:false}
-  this.recovery=carrier?vec(3500,10,5000):vec(-602,10,1040)
-  this.b.modelId='su-35';this.a.modelId=cfg.airframeId
+  this.recovery=swiss?base:carrier?vec(3500,10,5000):vec(-602,10,1040)
+  this.runway=swiss?field:null
+  this.b.modelId=cfg.airframeId==='su-35'?'f-22':'su-35';this.a.modelId=cfg.airframeId
+  this.a.stores=Object.fromEntries((cfg.loadout||[]).filter(x=>x.store).map(x=>[x.store.id,x.count]))
+  if(this.mission.role==='escort'){
+   const center=swiss?objectivePoint.clone():base.clone().add(vec(0,0,-2100))
+   this.escort=plane(1,center.x,Math.max(center.y+900,base.y+800),center.z,0)
+   this.escort.center=center;this.escort.modelId='fa-18f'
+   this.objective.p=this.escort.p
+  }
  }
  if(!this.bogeys)this.bogeys=[this.b]
  this.a.modelId=cfg.airframeId||this.a.modelId||(cfg.air===1?'fa-18f':'f-22')
  this.a.performance=performanceFor(this.a.modelId)
  for(const bogey of this.bogeys){
-  bogey.modelId=bogey.modelId||'f-22'
+  bogey.modelId=bogey.modelId||cfg.opponentModelId||'f-22'
+  if(cfg.switzerland)bogey.p.y=Math.max(bogey.p.y,ground(bogey.p.x,bogey.p.z)+650)
   bogey.performance=performanceFor(bogey.modelId)
  }
  const mounted=(cfg.loadout||[]).reduce((sum,item)=>sum+(item.count||0)*(item.role?.includes('bomb')||item.role==='stand-off'?1.6:1),0)
@@ -166,15 +192,16 @@ export class Duel{
  for(let i=-3;i<=3;i+=2){
  let v=vec(i*13,-12-this.seed()*20,38+25*this.seed()).applyQuaternion(a.q).addScaledVector(a.v,.55)
  this.fx('flare',a.p.clone().addScaledVector(forward(a.q),-6),v,2.4,1.2)}
- for(let m of this.shots)if(m.rocket&&m.a!==a&&!m.decoy&&m.p.distanceTo(a.p)<3000&&this.seed()<.78){
+ for(let m of this.shots)if(m.rocket&&!m.groundStrike&&m.a!==a&&(!m.targetPlane||m.targetPlane===a)&&!m.decoy&&m.p.distanceTo(a.p)<3000&&this.seed()<.78){
  m.decoy=this.effects[this.effects.length-1];this.decoys++;if(a===this.a)this.tip('MISSILE DIVERTED')}
  }
  fx(kind,p,v,life,size){let e={kind,p:p.clone(),v,life,max:life,size};this.effects.push(e);return e}
  dropBomb(a){
   if(a.dead||a.bombs<=0||this.phase==='recovery'){if(a===this.a)this.tip(a.bombs<=0?'NO STRIKE STORES':'STRIKE COMPLETE');return false}
-  a.bombs--;const p=vec(0,-1.1,2.4).applyQuaternion(a.q).add(a.p)
+  a.bombs--;if(a.stores?.[a.groundWeaponId])a.stores[a.groundWeaponId]--
+  const p=vec(0,-1.1,2.4).applyQuaternion(a.q).add(a.p)
   const groundStrike=a.groundWeaponRole==='stand-off'
-  this.shots.push({a,p,v:a.v.clone(),life:groundStrike?14:20,bomb:!groundStrike,groundStrike,rocket:groundStrike,guided:true,target:this.objective?.p?.clone(),storeId:a.groundWeaponId})
+  this.shots.push({a,p,v:a.v.clone(),life:groundStrike?24:45,bomb:!groundStrike,groundStrike,rocket:groundStrike,guided:true,target:this.objective?.p?.clone(),storeId:a.groundWeaponId})
   this.emit('launch',a===this.b);if(a===this.a)this.tip((groundStrike?'STAND-OFF MISSILE AWAY':'BOMB AWAY')+'   /   '+a.bombs+' REMAINING')
   return true
  }
@@ -184,8 +211,11 @@ export class Duel{
  if(a.ready<1||a.msl<1||a.cool>0||!this.armed||!a.lock){
  if(a===this.a)this.tip(!a.msl?'MISSILES EMPTY':!this.armed?'HOLD UNTIL MERGE':!a.lock?'LOCK A TARGET':a.cool>0?'CYCLING':'ACQUIRE IN FORWARD SIGHT');return}
  a.msl--;a.ready=0;a.cool=2
+ const targetPlane=a===this.a?this.b:this.a
+ const store=a===this.a?this.cfg.loadout?.find(item=>item.role.startsWith('air-to-air')&&a.stores?.[item.store?.id]>0):null
+ if(store)a.stores[store.store.id]--
  let p=vec(a.msl?-3:3,-1,-2).applyQuaternion(a.q).add(a.p)
- this.shots.push({a,p,v:forward(a.q).multiplyScalar(a.speed+160),life:9,rocket:true,storeId:a.airWeaponId||(a.modelId?.startsWith('su-')?'r-77':'aim-9')})
+ this.shots.push({a,p,v:forward(a.q).multiplyScalar(a.speed+160),life:9,rocket:true,targetPlane,storeId:store?.store?.id||a.airWeaponId||(a.modelId?.startsWith('su-')?'r-77':'aim-9')})
  this.emit('launch',a===this.b);if(a===this.a)this.tip('MISSILE AWAY')
  }
  fire(a,dt){
@@ -193,7 +223,7 @@ export class Duel{
  a.rounds--;a.gun=.025;a.flash=.052
  let f=forward(a.q),p=a.p.clone().addScaledVector(f,10)
  f.x+=(this.seed()-.5)*.009;f.y+=(this.seed()-.5)*.009;f.z+=(this.seed()-.5)*.009
- this.shots.push({p,v:f.multiplyScalar(990).add(a.v),a,life:2.1,rocket:false,tracer:a.rounds%3===0})
+ this.shots.push({p,v:f.multiplyScalar(990).add(a.v),a,life:2.1,targetPlane:a===this.a?this.b:this.a,rocket:false,tracer:a.rounds%3===0})
  if(a.rounds%3===0)this.emit('gun',a===this.b)
  }
  hurt(a,amount,reason){
@@ -209,7 +239,7 @@ export class Duel{
  }
  ai(dt){
  let {a,b,time:t,dist:d,cfg}=this,level=cfg.level??1
- if(cfg.mode===FREE)return levelControl(b,this.ground,Math.max(800,a.p.y+75))
+ if(cfg.mode===FREE||cfg.mode===SWISS_FREE)return levelControl(b,this.ground,Math.max(800,a.p.y+75))
  t-=this.waveStart
  let predicted=this.objective?.defend&&this.phase==='combat'?this.objective.p.clone():a.p.clone().addScaledVector(a.v.clone().sub(b.v),Math.min(1,d/1060))
  const coordination=this.cfg.coordination||0
@@ -217,11 +247,11 @@ export class Duel{
   const flank=this.bogeys.indexOf(this.b)%2?1:-1
   predicted.add(vec(flank*coordination*250,coordination*70,flank*coordination*90))
  }
- if(b.los)this.lastSeen=predicted.clone()
+ if(b.los||this.objective?.defend||this.cfg.missionId&&d>16000)this.lastSeen=predicted.clone()
  else predicted=this.lastSeen?.clone()||b.p.clone().add(b.v)
  let avoid=0
  for(let i=1;i<=5;i++)avoid=Math.max(avoid,this.ground(b.p.x+b.v.x*i,b.p.z+b.v.z*i)+260-b.p.y-b.v.y*i*(b.v.y<0?1.04:.65))
- let incoming=this.shots.find(m=>m.rocket&&m.a===a&&!m.decoy)
+ let incoming=this.shots.find(m=>m.rocket&&m.targetPlane===b&&!m.decoy)
  if(incoming&&incoming.life<8.5&&incoming.p.distanceTo(b.p)<1100&&this.n%23===0&&b.flareCool<=0&&this.seed()<[.07,.23,.47][level])this.flare(b)
  let L=local(b,predicted),az=Math.atan2(L.x,-L.z),elev=Math.atan2(L.y,Math.hypot(L.x,L.z))
  let bank=vec(1,0,0).applyQuaternion(b.q).y,up=vec(0,1,0).applyQuaternion(b.q).y
@@ -246,7 +276,7 @@ export class Duel{
  return {roll:roll*(.68+level*.14),pitch:pitch*(.73+level*.13),yaw:clamp(az*1.7),throttle:clamp(((d>1600?1.08:.865)-b.power)*8)}
  }
  reinforce(){
- const free=this.cfg.mode===FREE,fallen=this.a.dead,down=this.b.dead
+ const free=this.cfg.mode===FREE||this.cfg.mode===SWISS_FREE,fallen=this.a.dead,down=this.b.dead
  // Clear projectiles tied to the previous aircraft before the next encounter.
  this.shots=[];this.effects=[];this.lastSeen=null;this.lost=0;this.near=false
  this.fin=0;this.dry=0;this.waveStart=this.time;this.waves++
@@ -254,7 +284,9 @@ export class Duel{
   this.life++;this.losses++
   // A level, unobstructed re-entry over the lagoon avoids a repeated low-pass crash.
   const modelId=this.a.modelId
-  this.a=plane(this.a.type,560,1680,3020,0);this.a.modelId=modelId;this.a.performance=performanceFor(modelId)
+  if(this.cfg.switzerland){const field=SWISS_AIRFIELDS[this.cfg.fieldId]||SWISS_AIRFIELDS.payerne,point=swissLocal(field.lat,field.lon,0);this.a=plane(this.a.type,point.x,this.ground(point.x,point.z)+2200,point.z,Math.PI-field.heading*rad)}
+  else this.a=plane(this.a.type,560,1680,3020,0)
+  this.a.modelId=modelId;this.a.performance=performanceFor(modelId)
  }
  if(!free&&down&&this.kill)this.wins++
  this.kill=false
@@ -279,15 +311,31 @@ export class Duel{
  }
  canRecover(a=this.a){
   if(!this.cfg.missionId||this.phase!=='recovery'||!a.gear)return false
+  if(a.dead||a.v.y < -14 || a.v.y > 4 || vec(0,1,0).applyQuaternion(a.q).y<.85)return false
   const carrier=this.mission.recovery==='carrier',floor=carrier?this.recovery.y:this.ground(this.recovery.x,this.recovery.z)
-  const dx=Math.abs(a.p.x-this.recovery.x),dz=Math.abs(a.p.z-this.recovery.z),alt=a.p.y-floor
+  let dx=a.p.x-this.recovery.x,dz=a.p.z-this.recovery.z
+  const alt=a.p.y-floor
   const forwardAxis=forward(a.q)
-  return dx<(carrier?155:72)&&dz<(carrier?145:105)&&alt>=-1&&alt<(carrier?14:8)&&a.speed>45&&a.speed<(carrier?95:115)&&forwardAxis.z<-.42&&Math.abs(forwardAxis.x)<.42
+  if(this.runway){
+   const bearing=this.runway.heading*rad,axis=vec(-Math.sin(bearing),0,Math.cos(bearing)),cross=dx*axis.z-dz*axis.x,along=dx*axis.x+dz*axis.z
+   return Math.abs(cross)<Math.min(42,this.runway.width||42)&&Math.abs(along)<this.runway.length*.5+80&&alt>=-1&&alt<8&&a.speed>45&&a.speed<115&&Math.abs(forwardAxis.dot(axis))>.85
+  }
+  dx=Math.abs(dx);dz=Math.abs(dz)
+  return dx<(carrier?35:45)&&dz<(carrier?145:1050)&&alt>=-1&&alt<(carrier?14:8)&&a.speed>45&&a.speed<(carrier?95:115)&&forwardAxis.z<-.42&&Math.abs(forwardAxis.x)<.42
  }
  step(dt,u={}){
  if(this.outcome)return
  this.time+=dt;this.n++
  let {a,b}=this;this.dist=a.p.distanceTo(b.p)
+ if(this.escort){
+  const friendly=this.escort,c=friendly.center,angle=this.time*.075
+  friendly.p.x=c.x+1800*Math.sin(angle);friendly.p.z=c.z+1800*(Math.cos(angle)-1)
+  friendly.p.y=Math.max(c.y+900,this.ground(friendly.p.x,friendly.p.z)+500)
+  friendly.q=qrot(0,angle-pi/2,-.28)
+ }else if(this.cfg.switzerland&&this.objective){
+  const p=this.objective.p
+  p.y=this.ground(p.x,p.z)+55
+ }
  if(this.n%6===1){for(const bogey of this.bogeys)bogey.los=!a.dead&&!bogey.dead&&lineVisible(a.p,bogey.p,this.ground);a.los=!a.dead&&!b.dead&&lineVisible(a.p,b.p,this.ground)}
  if(!a.los){this.lost+=dt;if(this.lost>1&&a.lock){a.lock=false;this.tip('VISUAL LOST')}}else this.lost=0
  if(b.dead||a.dead)a.lock=false
@@ -304,7 +352,7 @@ export class Duel{
  }
  if(this.initialAssist){
   if(u.roll||u.pitch||u.yaw||this.time>5||this.life)this.initialAssist=false
-  else u={...u,...levelControl(a,this.ground,this.cfg.entry===2?3650:350)}
+  else u={...u,...levelControl(a,this.ground,this.cfg.missionId?this.recovery.y+450:this.cfg.mode===SWISS_FREE?a.p.y:this.cfg.entry===2?3650:350)}
  }
  if(this.continuous&&a.rounds===0&&!a.dead){
   a.reload=(a.reload??2.5)-dt
@@ -312,7 +360,7 @@ export class Duel{
  }
  if(u.fire)this.fire(a,dt)
  if(u.bomb)this.dropBomb(a)
- let cpu=this.ai(dt),controls=new Map([[b,cpu]])
+ let cpu=b.dead?{}:this.ai(dt),controls=new Map([[b,cpu]])
  if(this.cfg.missionId&&this.bogeys.length>1){
   const selected=this.b,range=this.dist,seen=this.lastSeen
   for(const wing of this.bogeys)if(wing!==selected&&!wing.dead){this.b=wing;this.dist=a.p.distanceTo(wing.p);this.lastSeen=wing.lastSeen||null;controls.set(wing,this.ai(dt));wing.lastSeen=this.lastSeen}
@@ -329,19 +377,22 @@ export class Duel{
  if(p===a&&this.cfg.missionId&&this.canRecover(p)){
   this.outcome='Mission complete';this.cause=this.mission.recovery==='carrier'?'Arrested carrier landing':'Runway landing secured';this.emit('land')
  }else if(p.p.y<this.ground(p.p.x,p.p.z)+2)this.hurt(p,110,'Terrain')
- else if(p.p.y<102&&Math.abs(p.p.x+35)<19&&Math.abs(p.p.z-1245)<39)this.hurt(p,110,'Hotel impact')
+ else if(!this.cfg.switzerland&&p.p.y<102&&Math.abs(p.p.x+35)<19&&Math.abs(p.p.z-1245)<39)this.hurt(p,110,'Hotel impact')
  if(p.engine&&this.n%5===0)this.fx('smoke',p.p,vec(0,4,0),3,8)
  if(p.engine)p.damage+=dt*.32
  if(p.damage>=100)this.hurt(p,1,'Engine fire')
  }
  for(const bogey of this.bogeys)if(a.p.distanceTo(bogey.p)<10&&!a.dead&&!bogey.dead){this.hurt(a,120,'Collision');this.hurt(bogey,120,'Collision')}
  for(let m of this.shots){
- let target=m.bomb||m.groundStrike?null:m.a===a?b:a
+ let target=m.bomb||m.groundStrike?null:m.targetPlane||(m.a===a?b:a)
  m.life-=dt
  if(m.rocket){
+ if(m.groundStrike&&this.objective){
+  m.target.copy(this.objective.p);m.target.y=this.ground(m.target.x,m.target.z)
+ }
  let dest=m.decoy?.p||m.target||target?.p,delta=dest.clone().sub(m.p)
  let v=m.v.length()
- if(m.life>0&&(m.decoy||m.a.los)&&m.v.angleTo(delta)<1.9){
+ if(m.life>0&&(m.decoy||m.groundStrike||target&&!target.dead&&(m.a===a?target.los:m.a.los))&&m.v.angleTo(delta)<1.9){
  if(!m.decoy&&!m.groundStrike&&target)delta.addScaledVector(target.v,Math.min(1.15,delta.length()/Math.max(v,300))*.86)
  let q=new Q().setFromUnitVectors(m.v.clone().normalize(),delta.normalize()),adj=new Q().rotateTowards(q,dt*1.72)
  m.v.applyQuaternion(adj)}
@@ -349,13 +400,18 @@ export class Duel{
  if(this.n%3===0)this.fx('trail',m.p,vec(0,1,0),1.55,3.8)
  if(m.decoy&&(m.decoy.life<0||delta.length()<30)){m.life=0;this.fx('boom',m.p,vec(),.42,12)}
  }else if(m.bomb){
-  if(m.guided&&m.target){let direction=m.target.clone().sub(m.p);direction.y=0;if(direction.lengthSq()>1){direction.normalize();m.v.x+=direction.x*24*dt;m.v.z+=direction.z*24*dt}}
+  if(m.guided&&m.target){
+   const height=Math.max(0,m.p.y-this.ground(m.target.x,m.target.z))
+   const eta=Math.max(.1,(m.v.y+Math.sqrt(m.v.y*m.v.y+19.62*height))/9.81)
+   const dv=m.target.clone().sub(m.p).divideScalar(eta).sub(m.v);dv.y=0
+   m.v.add(dv.clampLength(0,38*dt))
+  }
   m.v.y-=9.81*dt
  }else m.v.y-=9.81*dt
  let travel=m.v.clone().multiplyScalar(dt),gap=target?target.p.clone().sub(m.p):vec()
  let closest=target?gap.clone().addScaledVector(travel,-sat(gap.dot(travel)/(travel.lengthSq()||1))).length():Infinity
  m.p.add(travel)
- if((m.bomb||m.groundStrike)&&m.p.y<=this.ground(m.p.x,m.p.z)+1){
+ if((m.bomb||m.groundStrike)&&(m.p.y<=this.ground(m.p.x,m.p.z)+1||m.groundStrike&&m.target.distanceTo(m.p)<12)){
   m.life=0;this.fx('boom',m.p,vec(0,20,0),1.3,42)
   const objective=this.objective,range=objective?Math.hypot(m.p.x-objective.p.x,m.p.z-objective.p.z):Infinity
   if(objective&&!objective.defend&&!objective.destroyed&&range<=objective.radius){objective.destroyed=true;this.tip('STRIKE CONFIRMED   /   TARGET DESTROYED',2.2);this.emit('boom',true)}
@@ -375,16 +431,17 @@ export class Duel{
  this.effects=this.effects.filter(e=>e.life>0)
  if(this.cfg.missionId){
   if(this.a.dead){this.fin+=dt;if(this.fin>=2){this.outcome='Aircraft lost';this.cause=this.cause||'Aircraft lost'}return}
-  if(this.phase==='recovery')return
   for(const bogey of this.bogeys)if(bogey.dead&&!bogey.missionCounted){bogey.missionCounted=true;if(bogey.hitByPlayer){this.missionKills++;this.wins++}}
   const live=this.bogeys.filter(bogey=>!bogey.dead);this.missionRemaining=live.length
+  if(this.b.dead&&live.length){this.b=live[0];this.dist=this.a.p.distanceTo(this.b.p);this.a.lock=false;this.a.ready=0;this.tip('NEW CONTACT   /   '+this.missionRemaining+' REMAIN',1.8)}
+  if(this.phase==='recovery')return
   if(this.objective?.defend&&live.some(bogey=>bogey.p.distanceTo(this.objective.p)<this.objective.radius)){this.objective.failed=true;this.outcome='Mission failed';this.cause=this.objective.name+' breached';return}
-  if(!live.length){
-   if(this.objective&&!this.objective.defend&&!this.objective.destroyed){this.outcome='Mission failed';this.cause='Strike target intact'}
-   else{this.phase='recovery';this.fin=0;this.a.lock=false;this.tip('RTB   /   LANDING GEAR DOWN',3.2)}
-   return
+  const complete=this.objective.defend ? !live.length : this.objective.destroyed
+  if(complete){
+   this.phase='recovery';this.fin=0;this.a.lock=false;this.tip('RTB   /   LOWER GEAR TO LAND',3.2)
+  }else if(!this.objective.defend&&!a.bombs&&!this.shots.some(m=>m.bomb||m.groundStrike)){
+   this.outcome='Mission failed';this.cause='Strike stores exhausted · target intact'
   }
-  if(this.b.dead){this.b=live[0];this.dist=this.a.p.distanceTo(this.b.p);this.a.lock=false;this.a.ready=0;this.tip('NEW CONTACT   /   '+this.missionRemaining+' REMAIN',1.8)}
   return
  }
  // A terrain or building strike is never a player victory. Replace

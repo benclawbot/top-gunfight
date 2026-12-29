@@ -65,6 +65,20 @@ input{accent-color:var(--cyan);max-width:44%}input[type=range]{width:45%;touch-a
 @media(max-width:680px){#modal.view{place-items:end center}.view #card{width:100%;max-height:36dvh}.view #card label{font-size:15px}}
 picture{align-items:flex-start}picture img{min-height:100%!important}
 #world>.flight-model-layer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+#world>.switzerland-world-layer{position:absolute;inset:0;width:100%;height:100%;z-index:0}
+#world>.switzerland-credit{position:absolute;z-index:2;left:max(18px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));padding:6px 10px;color:#e8f7ff;background:linear-gradient(90deg,#031a2dd9,#072741a8);border-left:2px solid #42d7ff;font:12px Fly, sans-serif;letter-spacing:1px;text-shadow:0 1px 3px #000;pointer-events:none}
 #bar.replaying #eye,#bar.replaying #lock{display:none}
 @media(max-width:410px){#bar{gap:3px;left:8px}#bar button{font-size:13px;padding:0 6px;min-width:32px}#bar #fs{font-size:18px}}
 @media(max-width:350px){.sortie button{padding-left:6px;padding-right:6px}.sortie span{font-size:16px}.foot{gap:3px}.foot button{font-size:12px;padding:3px}#bar #fs{display:none}}
+
+.sortie button{min-width:0;white-space:normal}
+.sortie span{display:block;line-height:1.08;overflow-wrap:anywhere}
+.sortie small{padding-right:16px}
+#card h2{margin:16px 0 4px;font:16px Fly;letter-spacing:1.4px;text-transform:uppercase;color:#9ad5ff}
+#card button[data-choice]{display:flex;align-items:center;justify-content:space-between;min-height:44px}
+#card button[aria-pressed=true]{background:#175477;box-shadow:inset 4px 0 var(--cyan);color:white}
+#card button[aria-pressed=true]:after{content:'✓';color:var(--cyan);font:18px sans-serif}
+#card button:focus-visible{outline:2px solid var(--cyan)}
+#card select{min-width:0;max-width:65%;padding:6px 24px 6px 8px;background-color:#173856}
+#world>.switzerland-credit{bottom:auto;top:62px;font-size:11px}
+@media(max-width:680px),(max-height:560px){#world>.switzerland-credit{top:44px;left:6px;padding:3px 5px;font-size:10px}}

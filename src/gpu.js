@@ -450,6 +450,9 @@ export function pipeline(gl,mem,textures,world,land){
   if(reflect||!post)gl.bindFramebuffer(gl.FRAMEBUFFER,reflect?fb:null)
   else post.begin(w,h)
   gl.viewport(0,0,w,h)
+  // postfx.end() leaves its grade program active. Restore the scene program
+  // before writing uniforms and drawing the sky, so uncovered pixels never go black.
+  gl.useProgram(pr)
   gl.disable(gl.BLEND);trans=false;gl.depthMask(true)
   gl.clear(gl.DEPTH_BUFFER_BIT)
   gl.disable(gl.DEPTH_TEST)

@@ -71,25 +71,14 @@ export async function loadOriginalModel(fileName) {
 
 export { disposeScene }
 
-const Z_UP_X_FORWARD = new Set([
-  'boeing_fa-18f_super_hornet_-_free.glb',
-  'f-22_raptor_-_fighter_jet_-_free.glb',
-  'sukhoi_su-35_-_fighter_jet_-_free.glb',
-  'sukhoi_su-57_felon_-_fighter_jet_-_free.glb'
-])
-const Z_UP_Y_FORWARD = new Set(['mcdonnell_douglas_f-15_eagle_fighter_jet.glb'])
 const cockpitPart = /cockpit|hud|instrument|instrglass|seat|panel|interior/i
 
 function alignment(fileName) {
-  if (Z_UP_X_FORWARD.has(fileName)) {
-    const x = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2)
-    const y = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2)
-    return y.multiply(x)
-  }
-  if (Z_UP_Y_FORWARD.has(fileName)) return new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2)
-  if (fileName.includes('aircraft_carrier')) return new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2)
+  // GLTFLoader already applies the exporter's up-axis transform. The Eagle
+  // faces -Z, and the remaining aircraft and carrier face +X.
+  if (fileName.includes('f-15_eagle')) return new THREE.Quaternion()
+  if (!fileName.includes('missile__bomb_collection')) return new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2)
   if (fileName.includes('missile__bomb_collection')) return new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2)
-  if (fileName.includes('rafale') || fileName.includes('mirage') || fileName.includes('su-35s')) return new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2)
   return new THREE.Quaternion()
 }
 
@@ -104,9 +93,13 @@ export function alignedModel(gltf, fileName, targetLength = 22, cockpitOnly = fa
     let found = false
     const hideOutside = (node, inherited) => {
       const keep = inherited || cockpitPart.test(node.name || '')
-      if (cockpitPart.test(node.name || '') && node.isMesh) found = true
-      node.visible = keep
-      for (const child of node.children) hideOutside(child, keep)
+      // Exported mesh names are often just Object_N. Keep ancestors of
+      // matching groups visible so Three.js can traverse into the cockpit.
+      let visible = keep && !!node.isMesh
+      if (visible) found = true
+      for (const child of node.children) if (hideOutside(child, keep)) visible = true
+      node.visible = visible
+      return visible
     }
     hideOutside(source, false)
     if (!found) return null

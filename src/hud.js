@@ -1,4 +1,5 @@
-import {FREE,CONTINUOUS,V,Q,vec,pi,clamp,sat,rad,forward,local} from './sim.js'
+import {swissAltitude} from './switzerland.js'
+import {FREE,CONTINUOUS,SWISS_FREE,V,Q,vec,pi,clamp,sat,rad,forward,local} from './sim.js'
 const green='#83ffab',gold='#ffd45c',cyan='#75f7ff',warn='#ff4b3b'
 export function instruments(canvas){
  const c=canvas.getContext('2d')
@@ -17,7 +18,7 @@ export function instruments(canvas){
  let pt=v=>px(project(v)),panel=(u,v)=>px(cockpit(u,v)),target=pt(b.p)
  let sight=pt(a.p.clone().addScaledVector(forward(a.q),Math.max(300,s.dist)))
  let Y=sight.y,X=sight.x,lim=(v)=>v.d>0&&v.x>=0&&v.x<w&&v.y>=0&&v.y<h
- let speed=Math.round(a.speed*1.944),alt=Math.round(a.p.y*3.28084),head=forward(a.q),heading=(Math.atan2(head.x,-head.z)/rad+360)%360,bank=Math.atan2(vec(1,0,0).applyQuaternion(a.q).y,vec(0,1,0).applyQuaternion(a.q).y)
+ let speed=Math.round(a.speed*1.944),alt=Math.round((s.cfg.switzerland?swissAltitude(a.p):a.p.y)*3.28084),head=forward(a.q),heading=(Math.atan2(head.x,-head.z)/rad+(s.cfg.switzerland?540:360))%360,bank=Math.atan2(vec(1,0,0).applyQuaternion(a.q).y,vec(0,1,0).applyQuaternion(a.q).y)
  if(haze>.01){c.fillStyle='rgba(232,244,249,'+haze*.91+')';c.fillRect(0,0,w,h)}
  let sun=pt(cam.clone().addScaledVector(vec(.754,.592,-.283),1e4))
  if(sun.d>0&&Math.abs(sun.x-mid)<w){
@@ -98,11 +99,24 @@ export function instruments(canvas){
   const missionPoint=s.phase==='recovery'?s.recovery:s.objective.p,mark=pt(missionPoint),inside=lim(mark)
   c.save();c.strokeStyle=s.phase==='recovery'?'#70eaff':'#ffb84b';c.fillStyle=c.strokeStyle;c.lineWidth=2
   if(inside){c.beginPath();c.moveTo(mark.x,mark.y-9);c.lineTo(mark.x+8,mark.y);c.lineTo(mark.x,mark.y+9);c.lineTo(mark.x-8,mark.y);c.closePath();c.stroke();line(mark.x-13,mark.y,mark.x-7,mark.y,c.strokeStyle,2);line(mark.x+7,mark.y,mark.x+13,mark.y,c.strokeStyle,2);label(s.phase==='recovery'?'RTB':'OBJ',mark.x,mark.y-20,c.strokeStyle,13)}
-  else{const dx=mark.x-mid,dy=mark.y-h/2,angle=Math.atan2(dy,dx),radius=Math.min(w,h)*.34,x=mid+Math.cos(angle)*radius,y=h/2+Math.sin(angle)*radius;c.translate(x,y);c.rotate(angle);line(-8,-6,4,0,c.strokeStyle,3);line(4,0,-8,6,c.strokeStyle,3)}
-  c.restore();label('SORTIE '+String(s.missionKills+1).padStart(2,'0')+' / '+String(s.missionTotal).padStart(2,'0'),mid,sm?126:82,'#9feaff',14)
+  else{const sign=mark.d<0?-1:1,dx=(mark.x-mid)*sign,dy=(mark.y-h/2)*sign,angle=Math.atan2(dy,dx),radius=Math.min(w,h)*.34,x=mid+Math.cos(angle)*radius,y=h/2+Math.sin(angle)*radius;c.translate(x,y);c.rotate(angle);line(-8,-6,4,0,c.strokeStyle,3);line(4,0,-8,6,c.strokeStyle,3)}
+  c.restore()
+  const returning=s.phase==='recovery',distance=a.p.distanceTo(missionPoint)
+  const name=returning?(s.runway?'RWY '+s.runway.runway:s.mission.recovery.toUpperCase()):s.escort?'ESCORT':s.objective.defend?'DEFEND':'STRIKE'
+  const status=returning?(a.gear?'GEAR DOWN':'LOWER GEAR'):(s.missionRemaining+' HOSTILE'+(s.missionRemaining===1?'':'S'))
+  const lineY=sm?108:touch?99:74
+  label(name+'  '+(distance/1000).toFixed(1)+' KM   /   '+status,mid,lineY,'#a8eeff',14)
+  if(!returning&&!s.objective.defend&&a.bombs){
+   const standOff=a.groundWeaponRole==='stand-off'
+   const range=standOff?12000:Math.max(200,a.speed*Math.sqrt(2*Math.max(0,a.p.y-s.ground(missionPoint.x,missionPoint.z))/9.81))
+   const aligned=forward(a.q).angleTo(missionPoint.clone().sub(a.p))<1.2
+   const ready=aligned&&distance<range*1.1&&(standOff||distance>range*.6)
+   label(ready?'RELEASE   /   G':(standOff?'STAND-OFF':'GUIDED BOMB')+'   × '+a.bombs,mid,lineY+17,ready?green:gold,13)
+  }
+  if(returning)label('APPROACH   '+(s.mission.recovery==='carrier'?'140–180':'145–215')+' KT',mid,lineY+17,'#a8eeff',13)
  }
  if(a.flash>0&&lim(sight)){c.save();c.globalAlpha=.47;fireGlow(X-h*.049,Y+h*.065,h*.095);c.restore()}
- let countdown=Math.max(0,360-Math.floor(s.time)),time=s.cfg.mode===FREE?'FREE':s.cfg.mode===CONTINUOUS?s.wins+' – '+s.losses:Math.floor(countdown/60)+':'+String(countdown%60).padStart(2,'0')
+ let countdown=s.mission?Math.floor(s.time):Math.max(0,360-Math.floor(s.time)),time=s.cfg.mode===FREE?'FREE':s.cfg.mode===SWISS_FREE?'SWISS FREE':s.cfg.mode===CONTINUOUS?s.wins+' – '+s.losses:Math.floor(countdown/60)+':'+String(countdown%60).padStart(2,'0')
  let y0=sm?27:30
  slab(w-92,y0-16,80,32);label(time,w-52,y0,'white',18)
  if(pr.fps)label(fps+' FPS · '+view.renderer,w-90,y0+28,cyan,14)
@@ -117,10 +131,10 @@ export function instruments(canvas){
  info.forEach((v,i)=>{let l=width*weights[i]/total;label(v,x0+l/2,y,v==='READY'?green:i>3?cyan:'white',sz);x0+=l})
  if(!touch&&!sm)label(a.g.toFixed(1)+' G    /    '+String(Math.round(heading)%360).padStart(3,'0')+'°',17,h-24,'white',16,'left')
  if(g.zoom>1.02)label(g.zoom.toFixed(1)+'×',w-17,sm?102:h-24,cyan,16,'right')
- let incoming=s.shots.find(m=>m.rocket&&m.a===b&&!m.decoy)
- let msg=a.dead&&s.continuous?'RESPAWNING':incoming?'⚠  MISSILE   /   FLARE':a.p.y-s.ground(a.p.x,a.p.z)<96?'PULL UP':a.speed<102?'STALL':a.reload?'RELOADING   /   '+a.reload.toFixed(1)+' S':s.time<s.until?s.message:''
+ let incoming=s.shots.find(m=>m.rocket&&m.a!==a&&!m.groundStrike&&!m.decoy)
+ let msg=a.dead&&s.continuous?'RESPAWNING':incoming?'⚠  MISSILE   /   FLARE':a.p.y-s.ground(a.p.x,a.p.z)<96&&!(a.gear&&s.mission&&(s.time<6||s.phase==='recovery'&&a.p.distanceTo(s.recovery)<1600))?'PULL UP':a.speed<(a.performance?.stall||50)*1.15?'STALL':a.reload?'RELOADING   /   '+a.reload.toFixed(1)+' S':s.time<s.until?s.message:''
  if(replay)msg='REPLAY    /    '+replay
- if(msg){let y=Math.max(98,h*.177);slab(mid-110,y-14,220,28);label(msg,mid,y,incoming?warn:gold,16)}
+ if(msg){let y=Math.max(s.mission?(sm?152:touch?141:118):98,h*.177);slab(mid-110,y-14,220,28);label(msg,mid,y,incoming?warn:gold,16)}
  if(a.damage&&!a.dead)label(a.engine?'ENGINE FIRE':a.wing?'WING DAMAGE':'TAIL DAMAGE',mid,h*.76,warn,17)
  c.restore()
  }}

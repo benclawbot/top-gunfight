@@ -1,79 +1,123 @@
-import {flightPrefs,CONTINUOUS,FREE,MISSION,Duel,vec,clamp,sat,rad,qrot} from './sim.js'
+import {flightPrefs,CONTINUOUS,FREE,MISSION,SWISS_FREE,Duel,vec,clamp,sat,rad,qrot} from './sim.js'
 import {makeView,Gaze} from './view.js'
+import {makeSwitzerlandView} from './switzerland-view.js'
 import {Controller} from './pad.js'
 import {Engine} from './audio.js'
 import {instruments} from './hud.js'
 import {AIRFRAMES,MISSIONS,availableAircraft,missionById,loadoutFor,difficultyFor} from './missions.js'
 import {AircraftPreview} from './preview.js'
+import {flightConfig} from './setup.js'
+import {SWISS_AIRFIELDS} from './switzerland.js'
 import {FlightModels} from './flight-models.js'
 const $=i=>document.getElementById(i), hud=instruments($('hud')),pad=new Controller(),audio=new Engine()
-const defaults={air:1,airframeId:'fa-18f',missionId:'deck-shield',missionDifficulty:1,mode:CONTINUOUS,entry:0,rules:0,level:1,auto:false,open:false,expert:false,sound:true,chase:false,clean:false,touch:'Auto',look:1,follow:10,mark:true,lead:true,invert:false,returnOrbit:true,fps:false,motion:.65,quality:0,canopyRain:false,profiles:{}}
+const defaults={air:1,fieldId:'payerne',airframeId:'fa-18f',missionId:'deck-shield',missionDifficulty:1,mode:CONTINUOUS,entry:0,rules:0,level:1,auto:false,open:false,expert:false,sound:true,chase:false,clean:false,touch:'Auto',look:1,follow:10,mark:true,lead:true,invert:false,returnOrbit:true,fps:false,motion:.65,quality:0,canopyRain:false,profiles:{}}
 const camera={x:0,y:0,z:0,pitch:0,yaw:0,tilt:0,fov:90,distance:36,height:7,offset:0,lens:68,roll:1}
 let saved={};try{saved=JSON.parse(localStorage.topGunfight||'{}')}catch{}
 let pr={...defaults,...flightPrefs(saved)}
 const profile=()=>{let high=s?.cfg.entry===2
- let id=pr.air+'_'+(innerWidth<innerHeight?'v':'h')+(high?'_high':'')
- return pr.profiles[id]??(pr.profiles[id]={...camera,...(high?{height:42,distance:82,roll:.1,lens:76}:{})})}
+ let id=pr.airframeId+'_'+(innerWidth<innerHeight?'v':'h')+(high?'_high':'')
+ const legacy=pr.air+id.slice(pr.airframeId.length)
+ return pr.profiles[id]??(pr.profiles[id]={...camera,...(high?{height:42,distance:82,roll:.1,lens:76}:{}),...pr.profiles[legacy]})}
 function save(){try{localStorage.topGunfight=JSON.stringify(pr)}catch{}}
-let state='menu',page='',s,g,r,prev,loaded=false,touch=false,fps=60,scale=1,acc=0,history=[],idx=0,round=1,scores=[0,0],replayClock=0,lastShot=0,backTo='',preview=false,waiting=false,startingMission=false
+let state='menu',page='',s,g,r,swiss,swissLoading,prev,loaded=false,touch=false,fps=60,scale=1,acc=0,history=[],idx=0,round=1,scores=[0,0],replayClock=0,lastShot=0,backTo='',preview=false,waiting=false,startingMission=false
 let keys={},left={},right={},drag=null,fire=false,focus=null,now=()=>performance.now()
 function fullscreen(){if(!document.fullscreenElement)document.documentElement.requestFullscreen?.().catch(()=>{})}
 const AIRFRAME_IDS=Object.keys(AIRFRAMES)
-const items={air:AIRFRAME_IDS.map(id=>AIRFRAMES[id].name),mode:['Quick duel','Three rounds','Free flight','Continuous','Missions'],rules:['Guns + missiles','Guns only'],entry:['Coastal merge','Hotel pass','Above clouds','Pursuit']}
+const items={air:AIRFRAME_IDS.map(id=>AIRFRAMES[id].name),mode:['Quick duel','Three rounds','Free flight','Continuous','Missions','Swiss Free Flight'],rules:['Guns + missiles','Guns only'],entry:['Coastal merge','Hotel pass','Above clouds','Pursuit']}
 const aircraftPreview=new AircraftPreview($('modelPreview'))
 const flightModels=new FlightModels($('world'))
 function missionAircraft(){return availableAircraft(missionById(pr.missionId))}
-function syncMissionAircraft(){if(pr.mode===MISSION&&!missionAircraft().some(item=>item===AIRFRAMES[pr.airframeId]))pr.airframeId=missionById(pr.missionId).aircraft[0];pr.air=AIRFRAMES[pr.airframeId]?.visualType??1}
-function updateModelPreview(){if(pr.mode===MISSION&&state!=='fly'&&state!=='replay'){syncMissionAircraft();aircraftPreview.show(AIRFRAMES[pr.airframeId].asset)}else aircraftPreview.hide()}
+function syncMissionAircraft(){
+ if(!AIRFRAME_IDS.includes(pr.airframeId))pr.airframeId='fa-18f'
+ if(!Object.hasOwn(SWISS_AIRFIELDS,pr.fieldId))pr.fieldId='payerne'
+ pr.missionId=missionById(pr.missionId).id
+ if(pr.mode===MISSION&&!missionById(pr.missionId).aircraft.includes(pr.airframeId))pr.airframeId=missionById(pr.missionId).aircraft[0]
+ pr.air=AIRFRAMES[pr.airframeId].visualType
+}
+function updateModelPreview(){if(pr.mode===MISSION&&state==='menu'){syncMissionAircraft();aircraftPreview.show(AIRFRAMES[pr.airframeId].asset)}else aircraftPreview.hide()}
 function refresh(){
  syncMissionAircraft()
  $('air').querySelector('span').textContent=AIRFRAMES[pr.airframeId]?.name||items.air[pr.air]
  $('mode').querySelector('span').textContent=items.mode[pr.mode]||items.mode[3]
- $('rules').querySelector('span').textContent=items.rules[pr.rules]
+ const missionMode=pr.mode===MISSION
+ $('rules').querySelector('small').textContent=missionMode?'THREAT LEVEL':'LOADOUT'
+ $('rules').querySelector('span').textContent=missionMode?levels[pr.missionDifficulty-1]:items.rules[pr.rules]
+ $('entry').querySelector('small').textContent='START'
  if(pr.mode===MISSION){$('entry').querySelector('small').textContent='SORTIE';$('entry').querySelector('span').textContent=missionById(pr.missionId).title}
+ else if(pr.mode===SWISS_FREE){$('entry').querySelector('small').textContent='START ABOVE';$('entry').querySelector('span').textContent=SWISS_AIRFIELDS[pr.fieldId].name}
  else{$('entry').querySelector('small').textContent='START';$('entry').querySelector('span').textContent=items.entry[pr.entry]}
  $('sound').textContent='Sound '+(pr.sound?'on':'off')
- $('load').textContent=loaded?'READY':waiting?'Loading…':'Preparing flight…'
+ $('load').textContent=waiting?'Loading…':loaded?'READY':'Preparing flight…'
  touch=pr.touch==='On'||pr.touch==='Auto'&&(matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0)
  $('touch').hidden=!touch||state!=='fly'||pr.clean
  $('bar').hidden=(state!=='fly'||pr.clean)&&state!=='replay';$('bar').classList.toggle('replaying',state==='replay')
- $('flare').hidden=$('missile').hidden=!!pr.rules
+ $('flare').hidden=$('missile').hidden=!!(s?.cfg.rules??pr.rules)
  $('bomb').hidden=state!=='fly'||!s?.cfg.missionId||!s.a.bombs
  $('gear').hidden=state!=='fly'||!s?.cfg.missionId
  $('gear').classList.toggle('on',!!s?.a.gear)
  $('nextTarget').hidden=state!=='fly'||!s?.cfg.missionId||(s?.missionTotal||0)<2
+ $('menu').inert=state!=='menu'
  $('menu').hidden=state!=='menu'&&!(state==='modal'&&backTo==='menu')
  $('modal').hidden=!['modal','end'].includes(state)
  $('world').hidden=$('hud').hidden=!$('menu').hidden
+ const swissActive=!!s?.cfg?.switzerland&&state!=='menu'&&state!=='end'
+ if(r?.canvas)r.canvas.hidden=swissActive
+ if(swiss){if(swissActive)swiss.activate();else swiss.deactivate()}
+ if(flightModels.renderer?.domElement)flightModels.renderer.domElement.hidden=swissActive||!s
  if(g)$('cam').textContent=g.chase?'PILOT':'CHASE'
  updateModelPreview()
  save()
 }
-for(let [k,l] of Object.entries(items))if(k!=='air'&&k!=='entry')$(k).onclick=()=>{pr[k]=(pr[k]+1)%l.length;if(k==='mode'&&pr.mode===MISSION)syncMissionAircraft();refresh()}
-$('air').onclick=()=>{let pool=pr.mode===MISSION?missionById(pr.missionId).aircraft:AIRFRAME_IDS,index=pool.indexOf(pr.airframeId);pr.airframeId=pool[(index+1)%pool.length];syncMissionAircraft();refresh()}
-$('entry').onclick=()=>{if(pr.mode===MISSION){let index=MISSIONS.findIndex(x=>x.id===pr.missionId);pr.missionId=MISSIONS[(index+1)%MISSIONS.length].id;syncMissionAircraft()}else pr.entry=(pr.entry+1)%items.entry.length;refresh()}
+const levels=['Rookie','Veteran','Ace']
+let picker=null
+function choose(key){
+ const mission=pr.mode===MISSION, swissFree=pr.mode===SWISS_FREE
+ const field=key==='air'?'airframeId':key==='entry'?(mission?'missionId':swissFree?'fieldId':'entry'):key==='rules'&&mission?'missionDifficulty':key
+ let rows
+ if(field==='airframeId')rows=(mission?missionById(pr.missionId).aircraft:AIRFRAME_IDS).map(id=>[id,AIRFRAMES[id].name])
+ else if(field==='missionId')rows=MISSIONS.map(m=>[m.id,m.title,m.switzerland?'Switzerland':'Island and carrier'])
+ else if(field==='fieldId')rows=Object.entries(SWISS_AIRFIELDS).map(([id,f])=>[id,f.name+' · '+f.id]).sort((a,b)=>a[1].localeCompare(b[1]))
+ else if(field==='missionDifficulty')rows=levels.map((v,i)=>[i+1,v])
+ else rows=items[field].map((v,i)=>[i,v])
+ picker={key,field,rows}
+ dialog('choose')
+ focus=$('card').querySelector('[aria-pressed="true"]')
+ focus?.focus({preventScroll:true});focus?.scrollIntoView({block:'nearest'})
+}
+for(const k of Object.keys(items)){
+ $(k).setAttribute('aria-haspopup','dialog')
+ $(k).onclick=()=>choose(k)
+}
 $('sound').onclick=()=>{pr.sound=!pr.sound;refresh()}
 function clear(){keys={};left={};right={};drag=null;fire=false;for(let i of ['left','right'])$(i).querySelector('i').style.transform='';$('gun').classList.remove('down')}
 function fly(reset=true){
- if(pr.mode===MISSION&&!startingMission){dialog('mission');return}
+ if(pr.mode===MISSION&&!startingMission){if(state==='end')home();dialog('mission');return}
  fullscreen()
  if(pr.sound)try{audio.start()}catch{}
  if(!loaded){waiting=true;refresh();return}
+ const mission=pr.mode===MISSION?missionById(pr.missionId):null,isSwiss=pr.mode===SWISS_FREE||!!mission?.switzerland
+ if(isSwiss&&!swiss){
+  waiting=true;refresh()
+  if(!swissLoading)swissLoading=Promise.resolve().then(()=>makeSwitzerlandView($('world'),aircraftPreview,r)).then(view=>{
+   swiss=view;swissLoading=null;waiting=false;fly(reset)
+  }).catch(error=>{
+   swissLoading=null;waiting=false;startingMission=false;$('load').textContent=error?.message==='WebGL 2 is unavailable'?'Swiss flight needs WebGL 2':'Swiss terrain unavailable';console.error('Could not initialize Swiss terrain',error)
+  })
+  return
+ }
  waiting=false
  if(reset){scores=[0,0];round=1}
  history=[];lastShot=-1;acc=0;g=new Gaze();g.chase=pr.chase
- let cfg={...pr,entry:pr.mode===1?(pr.entry+round-1)%4:pr.entry,round}
- if(pr.mode===MISSION){let mission=missionById(pr.missionId),fit=loadoutFor(mission.id,pr.airframeId),threat=difficultyFor(mission.id,pr.missionDifficulty);cfg={...cfg,air:AIRFRAMES[pr.airframeId].visualType,rules:0,missionId:mission.id,airframeId:pr.airframeId,level:threat.level-1,bogeys:threat.bogeys,missionLevel:threat.level,accuracy:threat.accuracy,reactionDelay:threat.reactionDelay,coordination:threat.coordination,loadout:fit.selected}}
- s=new Duel(cfg,r.ground)
- s.a.modelId=pr.airframeId
- s.b.modelId=pr.mode===MISSION?(missionById(pr.missionId).aircraft.includes('su-35')?'su-35':'f-22'):'f-22'
+ const cfg=flightConfig(pr,round)
+ s=new Duel(cfg,(isSwiss?swiss:r).ground)
  startingMission=false
+ if(s.runway)s.waitUntil=now()+10000
  if(s.cfg.entry===2)g.chase=true
  if(s.cfg.entry===1&&!pr.auto&&!g.chase){
   g.yaw=.41;g.pitch=.48;g.heading=qrot(g.pitch,-g.yaw,0)
   g.override=.35;g.zy=g.yaw;g.zp=g.pitch;g.entryLook=true
  }
- state='fly';clear();refresh();prev=now();document.activeElement?.blur();draw()
+ state='fly';page='';focus=null;clear();refresh();prev=now();document.activeElement?.blur();draw()
 }
 $('fly').onclick=()=>fly()
 function act(a){
@@ -84,9 +128,9 @@ function act(a){
  if(a==='lock'||a==='center'||a==='reset'||a==='eye')g.entryLook=false
  if(a==='lock'){s.toggle();g.track=true;g.override=0;if(!s.a.lock)g.center()}
  if(a==='missile')s.launch(s.a)
- if(a==='bomb')s.dropBomb(s.a)
- if(a==='gear')s.toggleGear(s.a)
- if(a==='nextTarget'){s.nextTarget();g.track=true;g.override=0;g.entryLook=false}
+ if(a==='bomb'&&s.mission)s.dropBomb(s.a)
+ if(a==='gear'&&s.mission)s.toggleGear(s.a)
+ if(a==='nextTarget'&&s.mission){s.nextTarget();g.track=true;g.override=0;g.entryLook=false}
  if(a==='flare')s.flare(s.a)
  if(a==='eye'){if(!s.a.lock){s.toggle();g.track=true}else if(g.track)g.center();else {g.track=true;g.override=0}}
  if(a==='center'||a==='reset')g.center(a==='reset')
@@ -107,9 +151,9 @@ function resume(){
  if(state==='end'){home();return}
  state=backTo||'menu';page='';focus=null;clear();refresh();prev=now();document.activeElement?.blur()
 }
-function home(){state='menu';s=null;g=null;history=[];og=os=null;pr.clean=false;clear();refresh()}
+function home(){state='menu';page='';startingMission=false;focus=null;s=null;g=null;history=[];og=os=null;pr.clean=false;clear();refresh()}
 function finish(add=true){
- if(add&&s.outcome!=='Draw')scores[s.outcome==='Victory'?0:1]++
+ if(add&&pr.mode===1&&s.outcome!=='Draw')scores[s.outcome==='Victory'?0:1]++
  state='end';page='end';clear();$('modal').classList.remove('view')
  let series=pr.mode===1
  $('card').innerHTML='<h1>'+s.outcome+'</h1><p>'+(s.cause||'Time limit')+' · '+Math.floor(s.time)+' seconds · '+s.hits+' hits'+(series?'<br>Round '+round+' of 3 &nbsp; '+scores.join(' – '):'')+'</p>'+button(series&&round<3?'Next round':'Fly again','again',1)+(history.length?button('Replay last '+Math.min(20,Math.ceil(s.time))+' seconds','replay'):'')+button('Flight setup','home')
@@ -120,13 +164,23 @@ function dialog(p){
  state='modal';page=p;clear();focus=null
  const op=option,sl=slider,b=button
  let content=''
- if(p==='pause')content='<h1>Paused</h1><p>'+items.air[pr.air]+' · '+items.mode[pr.mode]+'</p>'+b('Resume','resume',1)+b('Adjust view','view')+b('Controls','help')+b('Settings','prefs')+b('Restart flight','restart')+(s.continuous?b('End flight','endflight'):'')+b('Flight setup','home')
+ if(p==='choose'){
+  const {key,rows,field}=picker
+  content='<h1>Choose '+$(key).querySelector('small').textContent.toLowerCase()+'</h1>'
+  rows.forEach(([id,title,group],i)=>{
+   if(group&&rows[i-1]?.[2]!==group)content+='<h2>'+group+'</h2>'
+   content+='<button data-choice="'+i+'" aria-pressed="'+(pr[field]===id)+'">'+title+'</button>'
+  })
+  content+=b('Cancel','back')
+ }
+ if(p==='pause')content='<h1>Paused</h1><p>'+AIRFRAMES[s.a.modelId].name+' · '+items.mode[pr.mode]+'</p>'+b('Resume','resume',1)+b('Adjust view','view')+b('Controls','help')+b('Settings','prefs')+b('Restart flight','restart')+(s.continuous?b('End flight','endflight'):'')+b('Flight setup','home')
  if(p==='help')content='<h1>Flight controls</h1><table><tr><th>Action</th><th>Controller</th><th>Keyboard</th></tr>'+
- [['Pitch / roll','Left stick','W S / A D'],['Throttle + / –','RT / LT','R / F'],['Rudder','D-pad L / R','Q / E'],['Cannon','A','Space'],['Air-to-air missile','B','M'],['Ground store','Mission button','G'],['Landing gear','Mission button','L'],['Next bogey','Mission button','N'],['Flares','LB','X'],['Lock target','X','T'],['Follow / hold view','RB','H'],['Camera','Y','C'],['Look','Right stick','Drag'],['Zoom','Hold R3 + ↑ ↓','Wheel'],['Recenter','Tap R3','V'],['Reset zoom','Double R3','Z'],['View setup','View','Tab'],['Pause','Menu','P / Esc']].map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</table><p>Continuous keeps you flying after a loss and brings in new opponents. The score shows kills and losses. Pause and choose End flight to see your replay. Quick duel ends after one encounter.</p><p>Pull back to climb. Bank and pull to turn. A visual lock follows the opponent with your head. Point the jet at the target until READY appears to fire a missile.</p><p>Touch: drag the left stick to fly and the right to look. Hold the right center, then slide up or down to zoom. Tap twice to reset. Slide THR for power.</p>'+b('Done','back',1)
+ [['Pitch / roll','Left stick','W S / A D'],['Throttle + / –','RT / LT','R / F'],['Rudder','D-pad L / R','Q / E'],['Cannon','A','Space'],['Air-to-air missile','B','M'],['Ground store','D-pad up','G'],['Landing gear','D-pad down','L'],['Next bogey','L3','N'],['Flares','LB','X'],['Lock target','X','T'],['Follow / hold view','RB','H'],['Camera','Y','C'],['Look','Right stick','Drag'],['Zoom','Hold R3 + ↑ ↓','Wheel'],['Recenter','Tap R3','V'],['Reset zoom','Double R3','Z'],['View setup','View','Tab'],['Pause','Menu','P / Esc']].map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</table><p>Continuous keeps you flying after a loss and brings in new opponents. The score shows kills and losses. Pause and choose End flight to see your replay. Quick duel ends after one encounter.</p><p>Pull back to climb. Bank and pull to turn. A visual lock follows the opponent with your head. Point the jet at the target until READY appears to fire a missile.</p><p>Touch: drag the left stick to fly and the right to look. Hold the right center, then slide up or down to zoom. Tap twice to reset. Slide THR for power.</p>'+b('Done','back',1)
  if(p==='prefs')content='<h1>Settings</h1>'+op('Sound','sound')+op('Touch controls','touch',['Auto','On','Off'])+op('Opponent','level',['Rookie','Veteran','Ace'])+op('Start locked','auto')+op('Missiles before merge','open')+op('Expert flight','expert')+op('Invert pitch','invert')+op('Target marker','mark')+op('Cannon lead cue','lead')+op('Show FPS','fps')+op('Rendering','quality',['Adaptive','Performance','High detail'])+op('Canopy rain (visual)','canopyRain')+sl('Look sensitivity','look',.4,2.4,.1)+sl('Tracking speed','follow',4,18)+sl('Head motion','motion',0,1,.05)+b('Done','back',1)
  if(p==='mission'){
   const mission=missionById(pr.missionId),aircraft=missionAircraft(),fit=loadoutFor(mission.id,pr.airframeId),threat=difficultyFor(mission.id,pr.missionDifficulty)
-  content='<h1>'+mission.title+'</h1><p>'+mission.brief+'</p><label>Mission <select data-mission="mission">'+MISSIONS.map(m=>'<option value="'+m.id+'" '+(m.id===mission.id?'selected':'')+'>'+m.title+'</option>').join('')+'</select></label><label>Aircraft <select data-mission="aircraft">'+aircraft.map(a=>'<option value="'+AIRFRAME_IDS.find(id=>AIRFRAMES[id]===a)+'" '+(a===AIRFRAMES[pr.airframeId]?'selected':'')+'>'+a.name+'</option>').join('')+'</select></label><label>Threat level <select data-mission="difficulty">'+['Rookie','Veteran','Ace'].map((x,i)=>'<option '+(pr.missionDifficulty===i+1?'selected':'')+'>'+x+'</option>').join('')+'</select></label><p><strong>'+threat.bogeys+' bogeys</strong> · launch: '+mission.launch+' · recovery: '+mission.recovery+'</p><p><strong>Automatic loadout</strong><br>'+fit.selected.map(item=>(item.store?.name||item.role)+' × '+(item.count||item.rounds||1)).join('<br>')+'</p>'+b('Launch sortie','launchMission',1)+b('Back to hangar','back')
+  const core=MISSIONS.filter(m=>!m.switzerland),swissOps=MISSIONS.filter(m=>m.switzerland),runway=mission.switzerland?mission.airfield.name+' · RWY '+mission.runway:null
+  content='<h1>'+mission.title+'</h1><p>'+mission.brief+'</p><label>Mission <select data-mission="mission"><optgroup label="Top Gunfight sorties">'+core.map(m=>'<option value="'+m.id+'" '+(m.id===mission.id?'selected':'')+'>'+m.title+'</option>').join('')+'</optgroup><optgroup label="Switzerland operations">'+swissOps.map(m=>'<option value="'+m.id+'" '+(m.id===mission.id?'selected':'')+'>'+m.title+'</option>').join('')+'</optgroup></select></label><label>Aircraft <select data-mission="aircraft">'+aircraft.map(a=>'<option value="'+AIRFRAME_IDS.find(id=>AIRFRAMES[id]===a)+'" '+(a===AIRFRAMES[pr.airframeId]?'selected':'')+'>'+a.name+'</option>').join('')+'</select></label><label>Threat level <select data-mission="difficulty">'+['Rookie','Veteran','Ace'].map((x,i)=>'<option '+(pr.missionDifficulty===i+1?'selected':'')+'>'+x+'</option>').join('')+'</select></label><p><strong>'+threat.bogeys+' bogeys</strong> · launch: '+(runway||mission.launch)+' · recovery: '+(runway||mission.recovery)+'</p><p><strong>Automatic loadout</strong><br>'+fit.selected.map(item=>(item.store?.name||item.role)+' × '+(item.count||item.rounds||1)).join('<br>')+'</p>'+b('Launch sortie','launchMission',1)+b('Back to hangar','back')
  }
  if(p==='view'){
  content='<h1>'+(g.chase?'Chase view':'Pilot view')+'</h1>'+b(g.chase?'Switch to cockpit':'Switch to chase','swap')+(g.chase?sl('Distance','distance',18,90)+sl('Height','height',0,50)+sl('Offset','offset',-9,9)+sl('Field of view','lens',40,100)+sl('Roll follow','roll',0,1,.05)+op('Return orbit','returnOrbit'):sl('Field of view','fov',55,115)+sl('Seat height','y',-10,11)+sl('Fore / aft','z',-13,13)+sl('Lean','x',-11,11)+sl('Pitch','pitch',-24,24)+sl('Yaw','yaw',-45,45)+sl('Head tilt','tilt',-25,25))+b('Save preset','save')+b('Recall preset','recall')+b('Reset view','reset')+b('Resume','resume',1)
@@ -137,40 +191,45 @@ function dialog(p){
 }
 $('card').oninput=e=>{
  let t=e.target,k=t.dataset.key
- if(t.dataset.mission){let kind=t.dataset.mission;if(kind==='mission'){pr.missionId=t.value;syncMissionAircraft()}else if(kind==='aircraft'){pr.airframeId=t.value;syncMissionAircraft()}else if(kind==='difficulty')pr.missionDifficulty=t.selectedIndex+1;dialog('mission');return}
+ if(t.dataset.mission){let kind=t.dataset.mission;if(kind==='mission'){pr.missionId=t.value;syncMissionAircraft()}else if(kind==='aircraft'){pr.airframeId=t.value;syncMissionAircraft()}else if(kind==='difficulty')pr.missionDifficulty=t.selectedIndex+1;dialog('mission');focus=$('card').querySelector('[data-mission='+kind+']');focus?.focus();return}
  if(!k)return
  let v=t.type==='checkbox'?t.checked:t.type==='select-one'?k==='touch'?t.value:t.selectedIndex:+t.value
  if(k in camera)profile()[k]=v;else pr[k]=v
  if(t.type==='range')t.previousElementSibling.textContent=v
  if(k==='sound'&&pr.sound)try{audio.start()}catch{}
- if(s){s.cfg.level=pr.level;s.cfg.expert=pr.expert;draw()}save()
+ if(s){if(!s.mission)s.cfg.level=pr.level;s.cfg.expert=pr.expert;draw()}save()
 }
-function back(){if(state==='end')home();else if(backTo==='fly'&&page!=='pause')dialog('pause');else resume()}
+function back(){
+ if(page==='choose'){const key=picker.key;picker=null;resume();focus=$(key);focus.focus();return}
+ if(state==='end')home();else if(backTo==='fly'&&page!=='pause')dialog('pause');else resume()}
 $('card').onclick=e=>{
+ if(page==='choose'&&e.target.hasAttribute('data-choice')){
+  pr[picker.field]=picker.rows[Number(e.target.dataset.choice)][0];syncMissionAircraft();back();return
+ }
  let a=e.target.dataset.do;if(!a)return
  if(a==='back')back()
  else if(a==='launchMission'){startingMission=true;state='menu';fly()}
  else if(a==='resume')resume()
  else if(a==='home')home()
- else if(a==='restart')fly()
+ else if(a==='restart'){startingMission=pr.mode===MISSION;fly()}
  else if(a==='endflight'){
   s.outcome='Flight complete'
-  s.cause=pr.mode===FREE?'Free flight':s.wins+' kills · '+s.losses+' losses'
+  s.cause=pr.mode===FREE?'Free flight':pr.mode===SWISS_FREE?'Switzerland free flight':s.wins+' kills · '+s.losses+' losses'
   os=s;og=g;finish(false)
  }
  else if(a==='again'){if(pr.mode===1&&round<3){round++;fly(false)}else fly()}
  else if(a==='swap'){g.swap();pr.chase=g.chase;dialog('view')}
  else if(['reset','save','recall'].includes(a)){
- let key='saved'+pr.air+g.chase+(innerWidth<innerHeight?'v':'h')
+ let key='saved'+pr.airframeId+g.chase+(innerWidth<innerHeight?'v':'h')
  if(a==='save'){pr[key]={...profile()};e.target.textContent='Preset saved';save()}
- else{Object.assign(profile(),a==='reset'?camera:pr[key]||camera);g.center(true);dialog('view')}}
+ else{Object.assign(profile(),a==='reset'?camera:pr[key]||pr['saved'+pr.air+g.chase+(innerWidth<innerHeight?'v':'h')]||camera);g.center(true);dialog('view')}}
  else if(a==='replay'){state='replay';replayClock=0;idx=0;refresh();$('bar').hidden=false;$('bar').classList.add('replaying')}
  else dialog(a)
 }
 function navigate(action){
  let list=Array.from(document.querySelectorAll((state==='menu'?'#hangar':'#card')+' :is(button,input,select)')).filter(el=>!el.disabled)
  if(action==='back'){if(state!=='menu')back();return}
- if(action==='continue'){if(state==='menu')fly();else if(state==='modal')resume();return}
+ if(action==='continue'){if(page==='choose'){back();return}if(state==='menu')fly();else if(state==='modal')resume();return}
  let i=list.indexOf(focus)
  if(i===-1)i=state==='menu'?list.indexOf($('fly')):0
  if(action==='enter'){list[i]?.click();return}
@@ -182,7 +241,9 @@ function navigate(action){
 }
 let binds={KeyC:'cam',KeyT:'lock',KeyH:'eye',KeyM:'missile',KeyG:'bomb',KeyL:'gear',KeyN:'nextTarget',KeyX:'flare',KeyV:'center',KeyZ:'reset',KeyP:'pause',Escape:'pause',Tab:'view',KeyU:'clean'}
 addEventListener('keydown',e=>{
- if(state==='menu'||state==='modal'||state==='end'){if(e.code==='Escape'&&state!=='menu')back();return}
+ if(state==='menu'||state==='modal'||state==='end'){
+ if(page==='choose'&&['ArrowUp','ArrowDown'].includes(e.code)){e.preventDefault();focus=document.activeElement;navigate(e.code==='ArrowUp'?'prev':'next');return}
+ if(e.code==='Escape'&&state!=='menu')back();return}
  e.preventDefault();keys[e.code]=true
  if(!e.repeat&&binds[e.code])act(binds[e.code])})
 addEventListener('keyup',e=>keys[e.code]=false)
@@ -222,21 +283,24 @@ addEventListener('blur',leave);document.addEventListener('visibilitychange',()=>
 addEventListener('resize',()=>{refresh();if(s)draw()})
 function draw(){
  if(!r||!s)return
+ const view=s.cfg?.switzerland?swiss:r
+ if(!view)return
  let q=pr.quality===1?.59:pr.quality===2?1.27:scale
- if(!r.gpu&&!pr.quality)q=Math.min(q,Math.sqrt(525000/(innerWidth*innerHeight)))
- const actors=[s.a,...(s.bogeys||[s.b])],originalAirframes=new Set(actors.filter(p=>flightModels.hasAirframe(p.modelId)).map(p=>p.modelId))
+ if(!view.gpu&&!pr.quality)q=Math.min(q,Math.sqrt(525000/(innerWidth*innerHeight)))
+ const actors=[s.a,...(s.bogeys||[s.b]),...(s.escort?[s.escort]:[])],originalAirframes=new Set(actors.filter(p=>flightModels.hasAirframe(p.modelId)).map(p=>p.modelId))
  const originalStores=new Set((s.cfg.loadout||[]).filter(item=>item.store&&flightModels.hasStore(item.store.id)).map(item=>item.store.id))
- let v=r.render(s,g,{...pr,...profile(),originalAirframes,originalStores,originalCockpit:flightModels.hasCockpit(s.a.modelId)},innerWidth,innerHeight,q)
+ let v=view.render(s,g,{...pr,...profile(),originalAirframes,originalStores,originalCockpit:flightModels.hasCockpit(s.a.modelId)},innerWidth,innerHeight,q)
  flightModels.render(s,g,v,innerWidth,innerHeight)
  hud(s,g,pr,v,Math.round(fps),state==='replay'?Math.max(1,Math.round(history.at(-1)[0].time-s.time))+' S':null,touch)
  $('lock').classList.toggle('on',s.a.lock);$('lock').textContent=s.a.lock?'UNLOCK':'LOCK'
  $('eye').classList.toggle('on',s.a.lock&&g.track)
  $('missile').classList.toggle('ready',s.a.ready>=1);$('power').querySelector('i').style.height=100*s.a.power/1.15+'%'
- $('bomb').hidden=state!=='fly'||!s.cfg.missionId||!s.a.bombs
+ $('bomb').hidden=state!=='fly'||!s.cfg.missionId||!s.a.bombs||s.phase==='recovery'
+ $('bomb').textContent=s.a.groundWeaponRole==='stand-off'?'AGM':'BOMB'
  $('gear').hidden=state!=='fly'||!s.cfg.missionId;$('gear').classList.toggle('on',!!s.a.gear);$('gear').textContent=s.a.gear?'GEAR DOWN':'GEAR'
- $('nextTarget').hidden=state!=='fly'||!s.cfg.missionId||s.missionTotal<2
+ $('nextTarget').hidden=state!=='fly'||!s.cfg.missionId||s.missionRemaining<2
 }
-function planeCopy(p){return {...p,p:p.p.clone(),q:p.q.clone(),v:p.v.clone()}}
+function planeCopy(p){return {...p,stores:{...p.stores},p:p.p.clone(),q:p.q.clone(),v:p.v.clone()}}
 function record(){
  if(s.time-lastShot<1/24-1e-6)return
  lastShot=s.time
@@ -245,7 +309,7 @@ function record(){
  let originals=[s.a,...(s.bogeys||[s.b])],copies=originals.map(planeCopy),copyMap=new Map(originals.map((plane,index)=>[plane,copies[index]])),a=copyMap.get(s.a),b=copyMap.get(s.b),bogeys=(s.bogeys||[s.b]).map(plane=>copyMap.get(plane))
  let shots=s.shots.filter(m=>m.rocket||m.tracer||m.bomb||m.groundStrike).map(m=>({rocket:m.rocket,tracer:m.tracer,bomb:m.bomb,groundStrike:m.groundStrike,storeId:m.storeId,p:m.p.clone(),v:m.v.clone(),a:copyMap.get(m.a)||b,decoy:!!m.decoy}))
  let effects=s.effects.map(({kind,life,max,size,p})=>({kind,life,max,size,p:p.clone()}))
- history.push([{...s,a,b,bogeys,shots,effects},{...g,heading:g.heading.clone()}])
+ history.push([{...s,a,b,bogeys,shots,effects,escort:s.escort?planeCopy(s.escort):null,objective:s.objective?{...s.objective,p:s.objective.p.clone()}:null},{...g,heading:g.heading.clone()}])
  while(history.length>480||history[0][0].time<s.time-20)history.shift()
 }
 let og,os,adapt=0,down=k=>keys[k]?1:0
@@ -259,6 +323,12 @@ function loop(t){
  if(state==='menu')$('padState').textContent=player?'CONTROLLER CONNECTED':'SOLO'
  for(let e of p.events)active?act(e):navigate(e)
  if(state==='fly'){
+ if(s.runway&&!s.runwayReady&&t<s.waitUntil){
+   s.tip('LOADING   /   '+s.runway.id,.25)
+   draw()
+   if(s.runwayReady||now()>=s.waitUntil)s.tip('LAUNCH   /   '+s.mission.title.toUpperCase(),2.4)
+   return
+ }
  let u={roll:clamp((left.x||0)+(p.roll||0)+down('KeyD')-down('KeyA')+down('ArrowRight')-down('ArrowLeft')),
  pitch:clamp((left.y||0)+(p.pitch||0)+down('KeyS')-down('KeyW')+down('ArrowDown')-down('ArrowUp'))*(pr.invert?-1:1),
  yaw:clamp((p.yaw||0)+down('KeyE')-down('KeyQ')),throttle:(p.throttle||0)+down('KeyR')-down('KeyF'),
@@ -278,7 +348,11 @@ function loop(t){
  s.events.length=0
  record();draw()
  fps=fps*.94+.06/Math.max(.004,delta)
- if(++adapt%16===0)scale=clamp(scale+(fps<44?-.085:fps>56?.04:0),r.gpu?.68:.49,Math.min(r.gpu?2:1.36,devicePixelRatio))
+ if(++adapt%16===0){
+  const activeView=s.cfg?.switzerland?swiss:r
+  const hasGpu=!!activeView?.gpu
+  scale=clamp(scale+(fps<44?-.085:fps>56?.04:0),hasGpu?0.68:0.49,Math.min(hasGpu?2:1.36,devicePixelRatio))
+ }
  if(s.outcome){os=s;og=g;finish()}
  }else if(state==='replay'){
  replayClock+=dt

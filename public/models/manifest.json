@@ -1,0 +1,104 @@
+{
+  "format": "GLB",
+  "chunkSize": 18874368,
+  "assets": [
+    {
+      "fileName": "boeing_fa-18f_super_hornet_-_free.glb",
+      "slug": "boeing-fa-18f-super-hornet-free",
+      "bytes": 30185108,
+      "sha256": "e6dc2af057c4c2a180143afd01e7200d599a6fd6d8b784ed2079a4c2c0148634",
+      "parts": [
+        "boeing-fa-18f-super-hornet-free.part-01",
+        "boeing-fa-18f-super-hornet-free.part-02"
+      ]
+    },
+    {
+      "fileName": "f-22_raptor_-_fighter_jet_-_free.glb",
+      "slug": "f-22-raptor-fighter-jet-free",
+      "bytes": 27862340,
+      "sha256": "fac05850b4b0025a78b9679fc3b6bfd71f38082eb35f0d6420c9a5794d3cf3d9",
+      "parts": [
+        "f-22-raptor-fighter-jet-free.part-01",
+        "f-22-raptor-fighter-jet-free.part-02"
+      ]
+    },
+    {
+      "fileName": "mcdonnell_douglas_f-15_eagle_fighter_jet.glb",
+      "slug": "mcdonnell-douglas-f-15-eagle-fighter-jet",
+      "bytes": 58417388,
+      "sha256": "076fe30751128bb63f9e7883d9b8739114be5b5015fba6652d7faf0e73237b47",
+      "parts": [
+        "mcdonnell-douglas-f-15-eagle-fighter-jet.part-01",
+        "mcdonnell-douglas-f-15-eagle-fighter-jet.part-02",
+        "mcdonnell-douglas-f-15-eagle-fighter-jet.part-03",
+        "mcdonnell-douglas-f-15-eagle-fighter-jet.part-04"
+      ]
+    },
+    {
+      "fileName": "mirage_2000d_strike_3__french_af_warno_mod.glb",
+      "slug": "mirage-2000d-strike-3-french-af-warno-mod",
+      "bytes": 21684104,
+      "sha256": "6f2838d5ebb110d21f9dcd16e30718ea23386f1952a219f2e863ee015e2791f7",
+      "parts": [
+        "mirage-2000d-strike-3-french-af-warno-mod.part-01",
+        "mirage-2000d-strike-3-french-af-warno-mod.part-02"
+      ]
+    },
+    {
+      "fileName": "missile__bomb_collection_-_fighter_jets_-_free.glb",
+      "slug": "missile-bomb-collection-fighter-jets-free",
+      "bytes": 11040584,
+      "sha256": "7dc37c703e1a464f21e1bfbe974bce2d582fa39caed32e1167b8f435a6cc4a28",
+      "parts": [
+        "missile-bomb-collection-fighter-jets-free.part-01"
+      ]
+    },
+    {
+      "fileName": "rafale_c_air-to-air_2__french_af_warno_mod.glb",
+      "slug": "rafale-c-air-to-air-2-french-af-warno-mod",
+      "bytes": 7534476,
+      "sha256": "f9d7a4099156f910013cb364fb0b7ab201e24bb9354c0a8e1dea35112b195044",
+      "parts": [
+        "rafale-c-air-to-air-2-french-af-warno-mod.part-01"
+      ]
+    },
+    {
+      "fileName": "su-35s_flanker-e_sead__russian_af_warno_mod.glb",
+      "slug": "su-35s-flanker-e-sead-russian-af-warno-mod",
+      "bytes": 8223532,
+      "sha256": "723a159fe03608a146f2ea32ad7b20d4a4e14468bb1f00d46d74e090a6c8a25f",
+      "parts": [
+        "su-35s-flanker-e-sead-russian-af-warno-mod.part-01"
+      ]
+    },
+    {
+      "fileName": "sukhoi_su-35_-_fighter_jet_-_free.glb",
+      "slug": "sukhoi-su-35-fighter-jet-free",
+      "bytes": 31152828,
+      "sha256": "e8335256df879de990396655744244418c21808f77baf1e352d2ccf80684a135",
+      "parts": [
+        "sukhoi-su-35-fighter-jet-free.part-01",
+        "sukhoi-su-35-fighter-jet-free.part-02"
+      ]
+    },
+    {
+      "fileName": "sukhoi_su-57_felon_-_fighter_jet_-_free.glb",
+      "slug": "sukhoi-su-57-felon-fighter-jet-free",
+      "bytes": 23050640,
+      "sha256": "c1eaa4d995e73f421ca4768a03982a15b9071e782175a76313a55cd1f665e7c4",
+      "parts": [
+        "sukhoi-su-57-felon-fighter-jet-free.part-01",
+        "sukhoi-su-57-felon-fighter-jet-free.part-02"
+      ]
+    },
+    {
+      "fileName": "uss_enterprise_cvn-65_aircraft_carrier.glb",
+      "slug": "uss-enterprise-cvn-65-aircraft-carrier",
+      "bytes": 17310332,
+      "sha256": "645c0dac889f0f5b1be575e76b0f03d827a3694a40a7039dc230395d0af94cb7",
+      "parts": [
+        "uss-enterprise-cvn-65-aircraft-carrier.part-01"
+      ]
+    }
+  ]
+}

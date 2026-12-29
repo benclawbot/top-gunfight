@@ -28,5 +28,5 @@ export class Engine{
  f.frequency.setTargetAtTime([100+p*(chase?475:216),450+1650*v,230,2200,2400][i],t,.22)
  g.gain.setTargetAtTime([.49+p*.41,v*.096,.049+p*.038,.017,.01][i],t,.15)
  if(i>=2)o.frequency.setTargetAtTime([0,0,45+49*p,361+446*p,378+450*p][i],t,.18)})
- if(s.shots.some(m=>m.a===s.b&&m.rocket&&!m.decoy)&&(!this.warn||t>this.warn)){this.event('warn');this.warn=t+.46}
+ if(s.shots.some(m=>m.a!==s.a&&m.rocket&&!m.groundStrike&&!m.decoy)&&(!this.warn||t>this.warn)){this.event('warn');this.warn=t+.46}
  }}

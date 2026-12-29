@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { loadOriginalModel } from './models.js'
+import { alignedModel, loadOriginalModel } from './models.js'
 
 export class AircraftPreview {
   constructor(canvas) {
@@ -45,17 +45,8 @@ export class AircraftPreview {
       const gltf = await loadOriginalModel(fileName)
       if (generation !== this.generation) return
       this.clear()
-      const source = gltf.scene.clone(true)
-      source.traverse(node => { if (node.isMesh) { node.castShadow = true; node.receiveShadow = true } })
-      source.updateMatrixWorld(true)
-      const bounds = new THREE.Box3().setFromObject(source)
-      const size = bounds.getSize(new THREE.Vector3())
-      const center = bounds.getCenter(new THREE.Vector3())
-      const fit = 22 / Math.max(size.x, size.y, size.z)
       const group = new THREE.Group()
-      source.scale.setScalar(fit)
-      source.position.set(-center.x * fit, -center.y * fit, -center.z * fit)
-      group.add(source)
+      group.add(alignedModel(gltf, fileName).group)
       this.scene.add(group)
       this.model = group
       this.modelName = fileName
@@ -67,7 +58,7 @@ export class AircraftPreview {
     }
   }
 
-  hide() { this.visible = false; this.canvas.classList.remove('ready') }
+  hide() { if(this.requestedName){this.generation++;this.requestedName=''} this.visible = false; this.canvas.classList.remove('ready') }
 
   clear() {
     if (this.model) this.scene.remove(this.model)

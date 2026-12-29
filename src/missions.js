@@ -1,3 +1,5 @@
+import { SWISS_MISSIONS } from './switzerland.js'
+
 export const AIRFRAMES = {
   'fa-18f': { name: 'F/A-18F Super Hornet', asset: 'boeing_fa-18f_super_hornet_-_free.glb', role: 'multirole', carrier: true, maxMach: 1.8, visualType: 1, flightModel: { thrust: 1, turn: 1, roll: 1, drag: 1.02, stall: 51 }, weaponRoles: ['air-to-air-medium', 'air-to-air-short', 'guided-bomb', 'unguided-bomb', 'stand-off', 'flares', 'cannon'] },
   'f-22': { name: 'F-22 Raptor', asset: 'f-22_raptor_-_fighter_jet_-_free.glb', role: 'air-superiority', carrier: false, maxMach: 2, visualType: 0, flightModel: { thrust: 1.22, turn: 1.08, roll: 1.05, drag: .96, stall: 54 }, weaponRoles: ['air-to-air-medium', 'air-to-air-short', 'guided-bomb', 'flares', 'cannon'] },
@@ -21,13 +23,15 @@ export const STORES = [
   { id: 'kh-29', name: 'Kh-29', role: 'stand-off', model: 'missile__bomb_collection_-_fighter_jets_-_free.glb', node: 'Kh-29_2' }
 ]
 
-export const MISSIONS = [
+const CORE_MISSIONS = [
   { id: 'deck-shield', title: 'Deck Shield', brief: 'Launch from the Enterprise, intercept the incoming formation before it reaches the carrier, then recover on deck.', role: 'air-defense', aircraft: ['fa-18f'], launch: 'carrier', recovery: 'carrier', loadout: [{ role: 'air-to-air-medium', storeId: 'aim-7', count: 2 }, { role: 'air-to-air-short', storeId: 'aim-9', count: 2 }, { role: 'flares', count: 6 }, { role: 'cannon', rounds: 480 }], bogeys: [1, 2, 3], protect: 'carrier' },
   { id: 'runway-guard', title: 'Runway Guard', brief: 'Stop an inbound strike from reaching the island airfield, then return to the runway.', role: 'air-defense', aircraft: ['f-22', 'f-15', 'su-35', 'su-57'], launch: 'runway', recovery: 'runway', loadout: [{ role: 'air-to-air-medium', storeId: 'r-77', count: 4 }, { role: 'air-to-air-short', storeId: 'aim-9', count: 2 }, { role: 'flares', count: 6 }, { role: 'cannon', rounds: 480 }], bogeys: [1, 2, 4], protect: 'airfield' },
   { id: 'blue-water-escort', title: 'Blue Water Escort', brief: 'Protect the friendly flight through a layered intercept and return to the Enterprise.', role: 'escort', aircraft: ['fa-18f'], launch: 'carrier', recovery: 'carrier', loadout: [{ role: 'air-to-air-medium', storeId: 'aim-7', count: 4 }, { role: 'air-to-air-short', storeId: 'aim-9', count: 2 }, { role: 'flares', count: 6 }, { role: 'cannon', rounds: 480 }], bogeys: [2, 3, 4], protect: 'flight' },
   { id: 'precision-return', title: 'Precision Return', brief: 'Use a compatible guided-bomb fit on the marked target, defend the route home, and land at the airfield.', role: 'precision-strike', aircraft: ['mirage-2000d', 'f-15', 'su-35s'], launch: 'runway', recovery: 'runway', loadout: [{ role: 'guided-bomb', storeId: 'gbu-12', count: 2 }, { role: 'air-to-air-short', storeId: 'aim-9', count: 2 }, { role: 'flares', count: 4 }, { role: 'cannon', rounds: 480 }], bogeys: [1, 2, 3], protect: null },
   { id: 'deep-strike', title: 'Deep Strike', brief: 'Hit the marked hardened site with stand-off weapons, break contact, and recover on the runway.', role: 'stand-off-strike', aircraft: ['mirage-2000d', 'su-35s', 'su-57'], launch: 'runway', recovery: 'runway', loadout: [{ role: 'stand-off', storeId: 'kh-29', count: 2 }, { role: 'air-to-air-short', storeId: 'aim-9', count: 2 }, { role: 'flares', count: 4 }, { role: 'cannon', rounds: 480 }], bogeys: [1, 2, 3], protect: null }
 ]
+
+export const MISSIONS = [...CORE_MISSIONS, ...SWISS_MISSIONS]
 
 export function missionById(id) { return MISSIONS.find(mission => mission.id === id) || MISSIONS[0] }
 export function availableAircraft(mission) { return mission.aircraft.map(id => AIRFRAMES[id]).filter(Boolean) }

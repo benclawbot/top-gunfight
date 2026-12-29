@@ -51,7 +51,8 @@ function program(gl,fs){
 }
 export function postfx(gl){
  if(!gl.getExtension('EXT_color_buffer_float'))return null
- const LEVELS=4,UNIT=6
+ // Texture 7 belongs to the sky, 8 and 9 hold depth maps.
+ const LEVELS=4,UNIT=10
  const down=program(gl,blur),out=program(gl,grade),vao=gl.createVertexArray()
  const loc=(p,n)=>gl.getUniformLocation(p,n)
  const U={src:loc(down,'src'),texel:loc(down,'texel'),cut:loc(down,'cut'),

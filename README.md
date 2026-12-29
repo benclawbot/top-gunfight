@@ -1,38 +1,158 @@
+[![Top Gunfight](dist/hero.png)](https://top-gunfight.benclawbot.chatgpt.site/)
+
 # Top Gunfight
 
-**[Play the live game](https://top-gunfight.benclawbot.chatgpt.site/)** · **[The Project House](https://project-house.benclawbot.chatgpt.site/#/games/top-gunfight)**
+**[Play in your browser](https://top-gunfight.benclawbot.chatgpt.site/)** · [The Project House](https://project-house.benclawbot.chatgpt.site/#/games/top-gunfight)
 
-Five mission sorties: Deck Shield, Runway Guard, Blue Water Escort, Precision Return and Deep Strike. Protect the carrier or island airfield, escort a friendly flight, strike marked sites, and recover on deck or runway. Choose among eight supplied aircraft, automatically matched weapons and Rookie, Veteran or Ace difficulty.
+Fly the supplied fighter models over the original island or choose **Swiss Free Flight**. Switzerland uses streamed swisstopo quantized-mesh terrain, Swissimage aerial tiles, 3D buildings and desktop vegetation. The map uses a Swiss geodetic frame, with raycast terrain collision and a vivid blue atmospheric sky. The streamed Swiss world requires WebGL 2; the built-in software-rendering fallback remains available for the original island.
 
-The game includes a detailed pilot cockpit, a fully adjustable chase camera, right-stick head tracking and zoom, cannon, air-to-air missiles, bombs and defensive flares. The pilot’s view follows a locked bogey; the jet still has to turn the sight onto it before firing.
+The mission catalog includes **20 Swiss sorties** across 18 named airfields, with runway-oriented takeoffs and recoveries, difficulty-scaled bogeys, and automatic air-to-air or strike loadouts. The compact game data uses airport reference points and runway designators, lengths and headings for gameplay; it is not a navigation database. Swiss terrain and imagery carry the on-screen **© swisstopo** credit. The terrain endpoint follows the [GeoAdmin terrain service](https://docs.geo.admin.ch/visualize-data/terrain-service.html); 3D building tiles follow the [GeoAdmin 3D Tiles service](https://docs.geo.admin.ch/visualize-data/3d-tiles.html). Aerodrome reference: [FOCA Swiss aerodromes](https://www.bazl.admin.ch/bazl/en/home/infrastructure/aerodromes.html).
+
+All aircraft still have adjustable cockpit and chase views with separate zoom levels, plus the existing cannon, missile, flare, head-tracking and throttle controls.
+
+## Flight setup
+
+Open a tile to see its choices. Click or tap a row to apply it. Escape or Cancel keeps the previous selection. On a controller, move with the stick or D-pad, select with A and cancel with B.
+
+- **Missions** lists five island and carrier sorties and twenty Swiss sorties. Choose the sortie, a compatible aircraft and a threat level, then select **Fly** to review the automatic loadout.
+- **Swiss Free Flight** offers all eight aircraft and twenty starting airfields. Payerne is the default. The flight starts airborne, and a crash returns you to your selected airfield.
+- **Defense and escort** require you to intercept incoming aircraft before they breach the marked area or reach the moving friendly flight. **Strike** requires a hit on the marked site. You can clear the skies first or break away after the hit.
+- Follow the return marker and lower the gear. Approach the carrier at 140–180 knots or a runway at 145–215 knots. Keep the wings level and the descent gentle. Swiss runways accept either direction. These are game settings.
+
+| Choose a sortie | Runway Guard |
+|---|---|
+| ![Grouped sortie picker](docs/sorties.jpg) | ![F-22 climbing over the island](docs/blue-sky.jpg) |
+| **Swiss Free Flight** | **Engadin Escort** |
+| ![Su-57 over Payerne](docs/air-3.jpg) | ![Super Hornet leaving Samedan](docs/engadin.jpg) |
+
+## Flight checks
+
+The menu and simulator share `src/setup.js`. The catalog in `src/missions.js` and `src/switzerland.js` drives the compatible aircraft and weapons. The flight tests cover 132 allowed aircraft and sortie pairings at three threat levels, plus all 160 Swiss free-flight starts. The tests use an island height map and fixed Swiss airfield elevations. They simulate takeoff, stage combat and final approach, and fly the released strike weapons. Live Swiss terrain, imagery and model rendering require separate browser checks.
+
+The hosted Site includes the supplied models. The GitHub checkout keeps the manifest and excludes the large model chunks. To reproduce all aircraft visuals, run `node scripts/pack-models.mjs /path/to/original-glbs` with the ten supplied files before building. Without the pack, the island uses built-in models, Swiss aircraft visuals are incomplete and the optional model integrity test skips.
+
+## Graphics in V5 · Atmosphere
+
+V4 already included ray-integrated 3D cloud volumes on WebGL 2. V5 improves
+their form and shading with varied billows, edge erosion, softer forward
+scattering, cooler undersides and warm sunlit caps. Thin high-altitude cirrus
+and altitude-dependent aerial haze add depth on WebGL. The software fallback
+projects the same density volumes with bilinear resampling and revised lighting.
+
+**Settings → Canopy rain (visual)** enables animated airflow-dependent streaks
+in the pilot view, on either renderer. It is a decorative glass effect rather
+than a precipitation or aerodynamic simulation. The cabin and instruments are
+composited afterward. The FPS indicator now identifies the active renderer.
+Adaptive/Performance/High detail still control the existing bounded cloud sample
+budget. V5 does not introduce temporal reconstruction or dynamic campaign logic.
+
+The graphics-only validation commands are:
+
+```sh
+node --test tests/weather.test.js
+EGL_PLATFORM=surfaceless python3 scripts/check-weather-shaders.py
+```
+
+The optional EGL check needs a local GLES3 implementation. The browser preview
+was checked in software mode; the three shader programs compiled and linked in
+Mesa EGL. Physical hardware frame rate and cloud reconstruction quality have
+not been established.
+
+Reference: [Falcon BMS 4.38.2 release notes](https://wiki.falcon-bms.com/en/changelogs/4-38/update-2)
+for volumetric cloud quality, atmospheric fog and canopy rain. Original
+implementation; no BMS assets or code used.
+
+## Graphics in V4 (previous release)
+
+Start **Above clouds** to see how sunlight passes through the clouds and casts shadows over the reefs. Try **Hotel pass** to fly over the new waterfront, taxiways and hangars. In chase view, bank into a tight turn to see the tail shadows travel across the jet and vapor curl off the wingtips.
+
+In **Settings → Rendering**, Adaptive adjusts resolution as you fly. High detail prioritizes image quality. Performance lowers resolution and the number of cloud samples. For full volumetric lighting, reflections and shadow maps, use a browser with hardware-accelerated WebGL 2. The software renderer uses softer projected views of the same cloud volumes and simpler lighting.
+
+## Continuous flight
+
+**Continuous** is the default mission. Each downed aircraft triggers a new encounter after two seconds. If you survive, you keep flying and receive fresh missiles and flares when the next opponent arrives. If you go down, you return over the lagoon. The score shows your kills and losses. Choose **Pause → End flight** to finish and replay the last 20 seconds.
+
+**Free flight** keeps going when the companion goes down. It rejoins after two seconds. Assisted starts level the jet during the opening bank or dive until you steer. In both continuous modes the cannon reloads after 2.5 seconds when empty.
+
+Choose **Quick duel** for a single encounter or **Three rounds** for a fixed series. These still have limited ammunition and a result screen after each encounter.
+
+In duels and continuous combat, if the rival flies into the terrain or a building, a replacement joins the same round. You keep your score. A victory requires a cannon or missile kill, or an engine fire caused by a hit.
+
+## First flight
+
+Select **Pursuit** under **Start** to begin behind the opponent with weapons live. Press **X** on your controller to lock the fighter. Follow it through the canopy, then bank and pull back to turn the aircraft. As you line up, the pilot looks forward again. Hold **A** for the cannon or press **B** when the missile indicator reads **READY**. Press **LB** to release flares when you hear the incoming warning.
+
+For a head-on encounter, select **Coastal merge**. Missiles are held until the first pass unless you enable early launches. **Hotel pass** starts in a steep bank just above the waterfront. Level the wings and pull up promptly. **Above clouds** starts in a wide chase view, looking down at the lagoon.
+
+| Action | Standard controller | Keyboard or mouse |
+| --- | --- | --- |
+| Pitch and roll | Left stick, pull to climb | W / S and A / D |
+| Rudder | D-pad left / right | Q / E |
+| Increase and decrease power | RT / LT, release to hold | R / F |
+| Cannon | Hold A | Space |
+| Missile | B | M |
+| Flares | LB | X |
+| Ground weapon | D-pad up | G |
+| Landing gear | D-pad down | L |
+| Next hostile | L3 | N |
+| Toggle visual lock | X | T |
+| Toggle head tracking | RB | H |
+| Cockpit or chase | Y | C |
+| Look or orbit | Right stick | Drag |
+| Zoom | Hold R3 and push up / down | Wheel |
+| Center view, reset zoom | Tap R3, double tap R3 to reset | V, Z to reset |
+| View adjustments | View | Tab |
+| Pause | Menu | P or Esc |
+| Hide overlays | | U |
+
+On a phone, use the left pad to fly, slide THR for power and drag the right pad to look. Hold its center briefly and drag vertically to zoom. Double tap to reset. Pause to adjust the seat, field of view or chase camera. Presets and preferences stay in your browser. The browser may require a tap to enable fullscreen and audio.
+
+## Flight views
+
+The title above is original cover art. These matching views come from the game renderer with flight overlays hidden. Select a frame for the full-size view.
+
+| V3 | V4 |
+| --- | --- |
+| ![Above the clouds in V3](https://raw.githubusercontent.com/benclawbot/top-gunfight/98f83411fce305c366430cd91004a9cc174768d8/docs/chase.webp) | ![Above the clouds in V4](docs/chase.webp) |
+| ![The hotel pass in V3](https://raw.githubusercontent.com/benclawbot/top-gunfight/98f83411fce305c366430cd91004a9cc174768d8/docs/hotel.webp) | ![The hotel pass in V4](docs/hotel.webp) |
+| ![Banked cockpit in V3](https://raw.githubusercontent.com/benclawbot/top-gunfight/98f83411fce305c366430cd91004a9cc174768d8/docs/cockpit.webp) | ![Banked cockpit in V4](docs/cockpit.webp) |
+| ![Pursuit in V3](https://raw.githubusercontent.com/benclawbot/top-gunfight/98f83411fce305c366430cd91004a9cc174768d8/docs/pursuit.webp) | ![Pursuit in V4](docs/pursuit.webp) |
 
 ## Run and test
+
+The ready-to-serve build is in `dist/`. Serve that directory over HTTP on localhost or HTTPS. Opening the HTML directly from a file manager will block asset loading in many browsers.
+
+```sh
+python3 -m http.server 8080 --directory dist
+```
+
+With Node 22 or newer and npm installed, rebuild the browser bundle and run the flight and controller tests.
 
 ```sh
 npm install
 npm run build
 npm test
-python3 -m http.server 8080 --directory dist
 ```
 
-Open http://localhost:8080 after the server starts.
+The two native build steps below are optional. Both generated outputs are already committed. The software renderer was built with Zig 0.13. The island bake needs a C++17 compiler and ImageMagick.
 
-## Supplied model pack
+```sh
+zig c++ -target wasm32-freestanding -O3 -ffast-math -fno-exceptions -nostdlib -Wl,--no-entry -Wl,--export-dynamic -Wl,--export-memory -Wl,--strip-all src/render.cpp -o dist/render.wasm
+g++ -O3 -std=c++17 -fopenmp src/island.cpp -o /tmp/bake-top-gunfight
+/tmp/bake-top-gunfight > island.ppm
+convert island.ppm -quality 94 dist/albedo.webp
+```
 
-The live Site serves the supplied aircraft, weapons and carrier GLBs as lossless chunks and verifies each reconstructed file against its SHA-256. Those large Blender files are not mirrored in this GitHub repository. Without them, this source uses its fallback aircraft visuals. To use the same originals locally, place the GLBs in a folder and run `node scripts/pack-models.mjs /absolute/path/to/the/glbs` before building.
+## How it works
 
-## Controls
+The simulation advances in 1/120-second steps. The camera computes the target direction in aircraft coordinates and eases back to the sight as that angle closes. Moving your head never aims the weapons. A separate forward acquisition check controls missile readiness. Cloud banks and terrain can break visual contact.
 
-| Action | Controller | Keyboard |
-| --- | --- | --- |
-| Pitch / roll | Left stick | W / S, A / D |
-| Throttle | RT / LT | R / F |
-| Cannon | A | Space |
-| Air-to-air missile | B | M |
-| Flares | LB | X |
-| Lock / head tracking | X / RB | T / H |
-| Cockpit / chase | Y | C |
-| Look / zoom | Right stick / hold R3 | Drag / mouse wheel |
-| Pause | Menu | P / Esc |
+WebGL 2 and a WebAssembly software renderer share the scene, aircraft geometry, terrain, and camera transforms. The cockpit combines curved textured surfaces with 3D interior parts and live instrument overlays. The Tomcat mirrors sample a separate rear view. The camera, controls and aircraft motion work the same way on both renderers. Flight dynamics, weapons and damage are game approximations. The cockpit controls are decorative. Frame rate varies by hardware, particularly in software rendering.
 
-Flight performance is modeled per aircraft with approximate stall, acceleration, drag, turn and altitude-dependent speed limits. It is a game simulation rather than flight training software.
+[Art and library credits](dist/credits.txt) · [Barlow license](dist/barlow-license.txt) · [Three.js license](dist/three-license.txt)
+
+## Rendering notes
+
+The WebGL renderer builds three local density volumes, integrates their shading toward the sun at startup and samples them along the view ray in flight. A projected opacity texture carries cloud shadows onto the ocean and island. A static depth map covers the airfield and buildings. A separate moving map follows the player aircraft. A short position history records both wingtips for replay. The visible cloud contours approximate the flight model’s simpler visibility checks.
+
+Visual references include the [DCS volumetric weather paper](https://www.digitalcombatsimulator.com/upload/medialibrary/4be/i4yclzs5ict5bkd1pe4bxrz0zqz1dffz/Volumetric_Weather_White_Paper.pdf), [X-Plane’s lighting notes](https://developer.x-plane.com/2021/11/photometric-lighting-what-is-it-and-why-do-we-need-it/) and [Microsoft Flight Simulator 2024’s environment overview](https://www.flightsimulator.com/msfs2024-preorder-now-available/). The implementation and cloud volumes were made for this game.

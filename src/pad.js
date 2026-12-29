@@ -15,7 +15,7 @@ export class Controller{
  // Standard Gamepad API layout. Rear triggers are analog throttle rate.
  u.fire=!!b[0];u.throttle=(pad.buttons[7]?.value||0)-(pad.buttons[6]?.value||0)
  u.pitch=y;u.roll=x;u.yaw=(+!!b[15])-(+!!b[14])
- put(1,'missile');put(2,'lock');put(3,'cam');put(4,'flare');put(5,'eye');put(8,'view');put(9,'pause')
+ put(1,'missile');put(2,'lock');put(3,'cam');put(4,'flare');put(5,'eye');put(8,'view');put(9,'pause');put(12,'bomb');put(13,'gear');put(10,'nextTarget')
  if(tap(11)){this.held=true;this.pressAt=t;this.used=false}
  if(this.held&&b[11]){u.zoom=-ry;if(Math.abs(ry)>.015)this.used=true}
  if(this.held&&!b[11]){

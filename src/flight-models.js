@@ -93,7 +93,7 @@ export class FlightModels {
     this.pending.add(key)
     loadOriginalModel(store.model).then(gltf => {
       gltf.scene.updateMatrixWorld(true)
-      const source = gltf.scene.getObjectByName(store.node)
+      const source = gltf.scene.getObjectByName(THREE.PropertyBinding.sanitizeNodeName(store.node))
       if (!source) throw new Error(`Supplied weapon node ${store.node} is missing`)
       const mesh = source.clone(true)
       source.matrixWorld.decompose(mesh.position, mesh.quaternion, mesh.scale)
@@ -110,8 +110,10 @@ export class FlightModels {
       const box = new THREE.Box3().setFromObject(aligned), center = box.getCenter(new THREE.Vector3()), extent = box.getSize(new THREE.Vector3())
       const fit = 3.35 / Math.max(extent.x, extent.y, extent.z)
       aligned.scale.setScalar(fit)
-      aligned.position.set(-center.x * fit, -center.y * fit, -center.z * fit)
-      this.stores.set(storeId, aligned)
+      aligned.position.copy(center).multiplyScalar(-fit)
+      const mount = new THREE.Group()
+      mount.add(aligned)
+      this.stores.set(storeId, mount)
     }).catch(error => {
       this.errors.set(key, error)
       console.error(`Could not load supplied weapon model ${storeId}`, error)
@@ -149,7 +151,8 @@ export class FlightModels {
       let slot = 0
       for (const item of selected) {
         if (!item.store?.id) continue
-        for (let count = 0; count < (item.count || 1) && slot < pylons.length; count++, slot++) {
+        const remaining = player.stores?.[item.store.id] ?? item.count
+        for (let count = 0; count < remaining && slot < pylons.length; count++, slot++) {
           const template = this.stores.get(item.store.id)
           if (!template) continue
           const key = `pylon:${slot}`, object = this.instance(key, template), [x, y, z] = pylons[slot]
@@ -186,31 +189,48 @@ export class FlightModels {
   }
 
   render(state, gaze, view, width, height) {
-    if (!state?.cfg?.missionId || !view) {
+    if (!state?.a?.modelId || !view) {
       if (this.renderer) this.renderer.domElement.hidden = true
       this.visible = false
       return
     }
-    if (!this.ensureRenderer()) return
+    const shared = !!view.sharedRenderer
+    if (!shared && !this.ensureRenderer()) return
+    if (shared) {
+      if (this.renderer) this.renderer.domElement.hidden = true
+      if (this.scene.parent !== view.scene) view.scene.add(this.scene)
+      this.sharedScene = view.scene
+    } else {
+      if (this.sharedScene && this.scene.parent === this.sharedScene) this.sharedScene.remove(this.scene)
+      this.sharedScene = null
+    }
+    const renderer = shared ? view.sharedRenderer : this.renderer
+    const camera = shared ? view.camera : this.camera
     const actors = [state.a, ...(state.bogeys || [state.b])]
+    if(state.escort)actors.push(state.escort)
     for (const actor of actors) this.ensureAirframe(actor.modelId)
+    // Bound the working set when switching between many different sorties.
+    for (const id of this.airframes.keys()) {
+      if (this.airframes.size <= 4) break
+      if (!actors.some(actor => actor.modelId === id)) this.airframes.delete(id)
+    }
     const dpr = Math.min(devicePixelRatio || 1, 1.5)
-    const canvas = this.renderer.domElement
+    const canvas = renderer.domElement
     canvas.hidden = false
-    if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
-      this.renderer.setPixelRatio(dpr)
-      this.renderer.setSize(width, height, false)
+    if (!shared && (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr))) {
+      renderer.setPixelRatio(dpr)
+      renderer.setSize(width, height, false)
       this.pixelRatio = dpr
     }
 
-    this.camera.aspect = width / Math.max(1, height)
+    camera.aspect = width / Math.max(1, height)
     const forwardPoint = view.project(view.cam.clone().add(forward(view.rot)))
     if (Number.isFinite(forwardPoint.f) && forwardPoint.f > 0) {
-      this.camera.fov = 2 * Math.atan(1 / (2 * forwardPoint.f * this.camera.aspect)) * 180 / Math.PI
+      camera.fov = 2 * Math.atan(1 / (2 * forwardPoint.f * camera.aspect)) * 180 / Math.PI
     }
-    this.camera.position.copy(view.cam)
-    this.camera.quaternion.copy(view.rot)
-    this.camera.updateProjectionMatrix()
+    camera.position.copy(view.cam)
+    camera.quaternion.copy(view.rot)
+    camera.updateProjectionMatrix()
 
     const used = new Set(), line = (a, b) => lineVisible(a, b, (x, z) => view.ground ? view.ground(x, z) : 0)
     const external = gaze.chase || state.a.dead
@@ -244,10 +264,10 @@ export class FlightModels {
             console.error('Could not load supplied carrier model', error)
           }).finally(() => { this.carrierPending = false })
         }
-      } else {
+      } else if(this.carrierTemplate) {
         const obj = this.instance(key, this.carrierTemplate)
         obj.position.copy(state.recovery)
-        obj.position.y -= 13
+        obj.position.y += 13
         obj.quaternion.copy(this.carrierTemplate.quaternion)
         const visible = view.cam.distanceTo(state.recovery) < 18000 && line(view.cam, state.recovery)
         obj.visible = visible
@@ -255,7 +275,7 @@ export class FlightModels {
       }
     }
     this.removeUnused(used)
-    this.renderer.render(this.scene, this.camera)
+    renderer.render(shared ? view.scene : this.scene, camera)
     this.visible = true
   }
 }

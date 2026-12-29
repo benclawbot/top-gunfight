@@ -364,6 +364,7 @@ export async function makeView(parent){
   if(cam.length()<5900){draw(land.trees);draw(land.palms);if(!gpu)draw(land.shadows)}
  }
  for(const bogey of s.bogeys||[b])if(!pr.originalAirframes?.has(bogey.modelId))renderJet(bogey,g,false)
+ if(s.escort&&!pr.originalAirframes?.has(s.escort.modelId))renderJet(s.escort,g,false)
  if(external){if(!pr.originalAirframes?.has(a.modelId))renderJet(a,g,false)}
  else if(!pr.originalCockpit)renderJet(a,g,true)
  if(external)vapor(a,s.time)
