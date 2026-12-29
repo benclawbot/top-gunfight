@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import {SCANNED_GLSL} from './scanned-scenery.js'
+import {getFoliagePattern,isBarkMaterial,FOLIAGE_VARYING,FOLIAGE_GLSL} from './foliage-material.js'
 
 // Blend distant 3D detail into the orthophoto before the finite scenery
 // frustum clips it. Near scenery keeps the full original visual density.
@@ -79,7 +80,9 @@ const trees=`
  diffuseColor.rgb=leaf*(vec3(.57,.67,.76)+vec3(1.04,.99,.79)*sun);
 `
 
-export function dressScenery(tiles,forest,scanned){
+export function dressScenery(tiles,forest,scanned,{baselineFoliage=false}={}){
+ const newFoliage=forest&&!baselineFoliage
+ const foliagePattern=newFoliage?getFoliagePattern():null
  tiles.registerPlugin({name:'SWISS_SURFACES',processTileModel(scene){
   const materials=new Map()
   scene.traverse(node=>{
@@ -87,13 +90,28 @@ export function dressScenery(tiles,forest,scanned){
    function surface(source){
     if(materials.has(source))return materials.get(source)
     const m=new THREE.MeshBasicMaterial({side:source.side,fog:true})
-    m.customProgramCacheKey=()=>forest?'trees-distance-v28':scanned?'facades-scanned-candidate':'facades-distance-v28'
+    m.customProgramCacheKey=()=>forest?(newFoliage?'trees-textured-v32':'trees-distance-v28'):scanned?'facades-scanned-candidate':'facades-distance-v28'
     m.onBeforeCompile=shader=>{
      shader.vertexShader='varying vec3 worldPoint;\n'+shader.vertexShader.replace(
       '#include <project_vertex>',`#include <project_vertex>
-       worldPoint=cameraPosition+mvPosition.xyz*mat3(viewMatrix);`)
+       worldPoint=cameraPosition+mvPosition.xyz*mat3(viewMatrix);${newFoliage?`
+       vec3 foliageObjectNormal=normal;
+       #ifdef USE_INSTANCING
+        // Same inverse-transpose for orthogonal scaled instance matrices as
+        // Three's defaultnormal_vertex, before object/view normal conversion.
+        mat3 fim=mat3(instanceMatrix);
+        foliageObjectNormal/=max(vec3(dot(fim[0],fim[0]),dot(fim[1],fim[1]),dot(fim[2],fim[2])),vec3(1.e-10));
+        foliageObjectNormal=fim*foliageObjectNormal;
+       #endif
+       foliageNormal=(normalMatrix*foliageObjectNormal)*mat3(viewMatrix);
+       `:''}`)
+     if(newFoliage){
+      shader.vertexShader=FOLIAGE_VARYING+shader.vertexShader
+      shader.uniforms.foliagePattern={value:foliagePattern}
+      shader.uniforms.foliageBark={value:isBarkMaterial(source)?1:0}
+     }
      if(!forest&&scanned) Object.assign(shader.uniforms,scanned.uniforms)
-     shader.fragmentShader=common+(!forest&&scanned?SCANNED_GLSL:'')+shader.fragmentShader.replace('#include <color_fragment>',forest?trees:buildings(!!scanned)).replace('#include <dithering_fragment>',sceneryDistanceGLSL(forest)+'\n#include <dithering_fragment>')
+     shader.fragmentShader=common+(newFoliage?FOLIAGE_GLSL:'')+(!forest&&scanned?SCANNED_GLSL:'')+shader.fragmentShader.replace('#include <color_fragment>',forest?(newFoliage?'diffuseColor.rgb=foliageColor(worldPoint,foliageNormal);':trees):buildings(!!scanned)).replace('#include <dithering_fragment>',sceneryDistanceGLSL(forest)+'\n#include <dithering_fragment>')
     }
     materials.set(source,m)
     return m

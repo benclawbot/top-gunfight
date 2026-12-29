@@ -1,6 +1,8 @@
 import {createScannedScenery,useScannedScenery} from './scanned-scenery.js'
 import {sceneryDetailProfile} from './scenery-detail-profile.js'
-import {sceneryLayerSettled,visualBusy} from './scenery-readiness.js'
+import {installStructuralScenery} from './structural-scenery.js'
+import {getFoliagePattern} from './foliage-material.js'
+import {sceneryLayerSettled,sceneryLayerFailures,visualBusy} from './scenery-readiness.js'
 import {createSwissStreaming} from './swiss-streaming.js'
 import {swissImageryProfile,configureAerialTexture} from './swiss-imagery-quality.js'
 import { groundPhotos } from './swiss-imagery.js'
@@ -195,12 +197,17 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
     tiles.maxDepth = maxDepth
     tiles.fetchOptions = { ...tiles.fetchOptions, mode: 'cors', cache: 'force-cache' }
     tiles.registerPlugin(new GLTFExtensionsPlugin({dracoLoader:draco,autoDispose:false}))
+    // Existing decorative geometry only: empty model containers must not be treated as drawable LODs.
+    if(url===BUILDINGS_URL)installStructuralScenery(tiles)
     dressScenery(tiles,url===VEGETATION_URL,scanned)
     streaming.bindTiles(tiles,'detail',url===VEGETATION_URL?1250:800)
     addReorientation(tiles)
     scene.add(tiles.group)
     return tiles
   }
+  // The original baked foliage atlas is embedded in the bundle; upload it
+  // before the first covered frame. This never requests scenery data.
+  renderer.initTexture(getFoliagePattern())
   const detailProfile=sceneryDetailProfile(device==='mobile')
   buildings=loadGltfTiles(BUILDINGS_URL,detailProfile.building.errorTarget,detailProfile.building.maxDepth)
   vegetation=loadGltfTiles(VEGETATION_URL,detailProfile.vegetation.errorTarget,detailProfile.vegetation.maxDepth)
@@ -362,6 +369,7 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
       const terrainSettled=!!terrain.root&&visualBusy(terrain)===0&&coverage.covered
       const stats=streaming.status()
       const laneIdle=q=>!q.running&&!q.queued
+      const detailFailures={buildings:sceneryLayerFailures(buildings),vegetation:sceneryLayerFailures(vegetation)}
       const detailsSettled=[buildings,vegetation].every(layer=>sceneryLayerSettled(layer)&&!(layer?.getPluginByName('FADE_TILES_PLUGIN')?.fadingTiles||0))&&[stats.detailHierarchy,stats.detailParse,stats.detailNetwork].every(laneIdle)
       const queues=[stats.terrainHierarchy,stats.terrainParse,stats.imageryCompose,stats.terrainNetwork,stats.imageryNetwork].every(laneIdle)
       const cockpitSettled=updatePanel.preparationReady()
@@ -370,7 +378,7 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
         vegetation?.visibleTiles.size||0,aerial.resident,aerial.unavailable].join(':')
       return {covered:coverage.covered,terrainSettled,detailsSettled,photosSettled:photosSettled&&(scanned?.ready()??true),frameRendered:lastFrameRendered,signature,
         terrainTiles:terrain.visibleTiles.size,detailTiles:(buildings?.visibleTiles.size||0)+(vegetation?.visibleTiles.size||0),
-        cockpitSettled,terrainBusy:visualBusy(terrain),detailBusy:visualBusy(buildings)+visualBusy(vegetation),aerial,coverage:{...coverage},failed:terrainFailed}
+        cockpitSettled,detailFailures,terrainBusy:visualBusy(terrain),detailBusy:visualBusy(buildings)+visualBusy(vegetation),aerial,coverage:{...coverage},failed:terrainFailed}
     },
     get terrainReady() { return terrainModels > 0 },
     get terrainFailed() { return terrainFailed },

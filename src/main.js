@@ -405,8 +405,9 @@ function loop(t){
      !sample.cockpitSettled?'Preparing cockpit artwork…':!sample.photosSettled?'Finishing nearby photography…':'Preparing the final graphics frame…'
    const count=[sample.covered&&sample.terrainSettled,sample.detailsSettled,sample.photosSettled].filter(Boolean).length
    $('sceneryProgress').value=gate.settled?3:Math.min(2,count)
-   const delayed=gate.timedOut||gate.elapsed>=60000
-   const note=delayed?'Still waiting on scenery. You can retry or return to the menu.':stage
+   const failures=sample.detailFailures?.buildings||sample.detailFailures?.vegetation
+   const delayed=gate.timedOut||gate.elapsed>=60000||!!failures
+   const note=failures?'Decorative scenery failed to load. Retry or return to the menu.':delayed?'Still waiting on scenery. You can retry or return to the menu.':stage
    if($('sceneryStatus').textContent!==note)$('sceneryStatus').textContent=note
    $('retryTiles').hidden=!delayed
    if(!gate.settled){sceneryFence?.dispose();sceneryFence=null;return}

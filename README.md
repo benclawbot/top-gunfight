@@ -10,6 +10,12 @@ The mission catalog includes **20 Swiss sorties** across 18 named airfields, wit
 
 All aircraft still have adjustable cockpit and chase views with separate zoom levels, plus the existing cannon, missile, flare, head-tracking and throttle controls.
 
+## V32 · Textured decorative foliage and loading verification
+
+An original, locally baked, shared mipmapped canopy/bark texture replaces the flat green vegetation shading. Soft directional light, instanced normals and natural color variation retain the existing geometry, coordinates, draw counts and scene assets. The texture is embedded in the game bundle and uploaded before the first scene frame. A generic fix makes empty model containers traverse to their existing drawable children without changing drawable-model dimensions, geometry or view ranges; a failed decorative layer no longer counts as ready. Initial preparation reports the failure instead of silently claiming success. The world map itself remains streamed and is not a baked offline map.
+
+See [foliage material notes](docs/foliage-material.md) and [decorative loading QA](docs/decorative-loading-v32.md). The native A/B test represents invented trees; the independent fixture verifies generic model traversal, not real Swiss coverage on a phone.
+
 ## V31 · Mobile decorative scenery
 
 Mobile now uses the existing shared depth cap for the scenery hierarchy, rather than stopping after 12 links even when none of the ancestors contains a visible model. Existing vegetation is enabled on mobile with a coarser screen-space error threshold; the mobile cache, download, parsing and fade limits are unchanged. No geographic datasets, relief, building meshes, aircraft, navigation, missions, or flight model are changed. The previously packed local texture atlas is retained. The world geometry still uses the existing streamed tiles; this release does not bake terrain or geographical model tiles.

@@ -20,8 +20,11 @@ export function visualBusy(tiles){
   const s=tiles.stats||{}
   return (s.queued||0)+(s.downloading||0)+(s.parsing||0)
 }
+export function sceneryLayerFailures(tiles){
+  return Math.max(0,tiles?.stats?.failed||0)+(tiles?.rootLoadingState===-1?1:0)
+}
 export function sceneryLayerSettled(tiles){
-  return !tiles || (!!tiles.root && visualBusy(tiles)===0)
+  return !tiles || (!!tiles.root && visualBusy(tiles)===0 && sceneryLayerFailures(tiles)===0)
 }
 // Insert a nonblocking fence after the final hidden scene draw. It is polled
 // on later frames, never blocking the UI or reporting a ready frame early.
