@@ -258,3 +258,7 @@ The hangar now links to a standalone, noncombat [Swiss scenery viewer](https://t
 ### V36 — Eight-region Swiss scenic viewer
 
 [Open the civilian scenic viewer](https://top-gunfight.benclawbot.chatgpt.site/scenic/index.html?v=36) and select one of eight independently baked one-square-kilometre rural areas. The new locations span Lavaux, Appenzell, Schwyz, the Bernese Oberland, Valais, Ticino and Engadin, alongside Fribourg. Only the selected region's scenery is loaded; material textures are shared. Choose Balanced, High or Performance graphics and view the actual flyover FPS and resolution scale. The original game runtime is unchanged. See [V36 details](docs/scenic-regions-v36.md).
+
+### V37 — Continuous Swiss civilian scenic flight
+
+Open **Swiss flight** from the hangar, or launch [continuous Swiss scenery](https://top-gunfight.benclawbot.chatgpt.site/scenic/flight.html?v=37). You can actually control the sightseeing aircraft, choose camera, adjust speed and visit all eight previously baked LiDAR regions. Fly beyond their borders without changing pages: a coarse national elevation and aerial-imagery base remains visible while camera-local SWISSIMAGE details stream. The eight existing local 1 km² high-detail scenic patches appear near their rural visual locations. Original combat runtime remains byte-identical. This is a separate civilian entry point, not a weapon or navigation simulation; national terrain is coarse and the detailed LiDAR baking is not nationwide.

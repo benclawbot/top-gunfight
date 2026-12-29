@@ -1,7 +1,7 @@
 {
   "type": "module",
   "scripts": {
-    "build": "esbuild src/main.js --bundle --minify --outfile=dist/game.js && node scripts/copy-public-assets.mjs && esbuild src/scenic-view.js --bundle --minify --outfile=dist/scenic/scenic.js",
+    "build": "esbuild src/main.js --bundle --minify --outfile=dist/game.js && node scripts/copy-public-assets.mjs && node scripts/clean-scenic-bundles.mjs && esbuild scenic=src/scenic-view.js flight=src/scenic-flight.js --bundle --minify --splitting --format=esm --outdir=dist/scenic",
     "test": "node --test tests/*.test.js"
   },
   "dependencies": {

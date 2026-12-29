@@ -13,9 +13,9 @@ test('baked rural terrain, building and canopy records have valid local coordina
 });
 test('scenic runtime is separate from the game and needs only modest local assets',()=>{
   const src=readFileSync('src/scenic-view.js','utf8');assert.deepEqual([...src.matchAll(/from\s+['"]([^'"]+)/g)].map(m=>m[1]),['three','three/examples/jsm/controls/OrbitControls.js']);
-  const html=readFileSync(dir+'/index.html','utf8');assert.ok(html.includes('scenic.js?v=36'));assert.ok(!html.includes('game.js'));assert.ok(html.includes('© swisstopo'));
+  const html=readFileSync(dir+'/index.html','utf8');assert.ok(html.includes('scenic.js?v=37'));assert.ok(!html.includes('game.js'));assert.ok(html.includes('© swisstopo'));
   const size=readdirSync(dir).reduce((n,f)=>n+statSync(dir+'/'+f).size,0);assert.ok(size<8e6);
-  assert.ok(readFileSync('dist/index.html','utf8').includes('href="scenic/index.html?v=36"'));
+  assert.ok(readFileSync('dist/index.html','utf8').includes('href="scenic/flight.html?v=37"'));
 });
 
 test('all published regional data are present and local-only',()=>{
