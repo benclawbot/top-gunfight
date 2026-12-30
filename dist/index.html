@@ -61,24 +61,23 @@
 <div id="power"><i></i><span>THR</span></div><button id="gun">GUN</button><button id="missile">MSL</button><button id="flare">FLARE</button><button id="bomb" hidden>BOMB</button><button id="gear" hidden>GEAR</button><button id="nextTarget" hidden>NEXT</button></section>
 <div id="modal" hidden><article id="card" role="dialog" aria-modal="true" aria-label="Flight menu"></article></div>
 <div id="error" role="alert" hidden><span></span> <button type="button" aria-label="Dismiss error">Dismiss</button></div>
+<script id="gameBundle" defer src="game.js?v=50"></script>
 <script>
 {
+ const bundle=document.getElementById('gameBundle')
  const banner=document.getElementById('error')
- const dismiss=()=>{banner.hidden=true}
- banner.querySelector('button').onclick=dismiss
- function report(message,line){
-  banner.querySelector('span').textContent=message+(line>0?' · '+line:'')
+ banner.querySelector('button').onclick=()=>{banner.hidden=true}
+ function reportGameError(){
+  banner.querySelector('span').textContent='The flight engine encountered an error. Reload the page to try again.'
   banner.hidden=false
  }
+ // The browser may inject scripts (including wallet extensions) into the page.
+ // Only failures attributed to our own bundle are eligible for this alert.
+ bundle.addEventListener('error',reportGameError)
  window.addEventListener('error',event=>{
-  if(event.message)report(event.message,event.lineno)
+  if(event.filename===bundle.src)reportGameError()
  })
- window.addEventListener('unhandledrejection',event=>{
-  const reason=event.reason
-  console.error('Unhandled promise rejection',reason)
-  const message=typeof reason==='string'?reason:reason?.message||reason?.error?.message
-  if(typeof message==='string'&&message.trim()&&message!=='[object Object]')report(message)
- })
+ // Unhandled rejections have no reliable source attribution. The browser logs
+ // those itself. Game-owned async operations report failures at their source.
 }
-</script>
-<script defer src="game.js?v=49"></script></body></html>
+</script></body></html>

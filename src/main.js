@@ -22,6 +22,7 @@ const profile=()=>{let high=s?.cfg.entry===2
  return pr.profiles[id]??(pr.profiles[id]={...camera,...(high?{height:42,distance:82,roll:.1,lens:76}:{}),...pr.profiles[legacy]})}
 function save(){try{localStorage.topGunfight=JSON.stringify(pr)}catch{}}
 let state='menu',page='',s,g,r,swiss,swissLoading,prev,loaded=false,touch=false,fps=60,scale=1,acc=0,history=[],idx=0,round=1,scores=[0,0],replayClock=0,lastShot=0,backTo='',preview=false,waiting=false,startingMission=false
+let initializationFailed=false
 let keys={},left={},right={},drag=null,fire=false,focus=null,now=()=>performance.now()
 let sceneryGate=null,sceneryFence=null,lastPreparationPaint=-Infinity
 function fullscreen(){if(!document.fullscreenElement)document.documentElement.requestFullscreen?.().catch(()=>{})}
@@ -70,7 +71,7 @@ function refresh(){
  $('sound').setAttribute('aria-pressed',String(pr.sound))
  for(const id of ['sound','prefs','manual'])$(id).setAttribute('aria-label',$(id).querySelector('span').textContent)
  $('load').classList.toggle('ready',loaded&&!waiting)
- $('load').textContent=waiting?'Loading…':loaded?'READY':'Preparing flight…'
+ $('load').textContent=initializationFailed?'Flight unavailable · reload':waiting?'Loading…':loaded?'READY':'Preparing flight…'
  touch=pr.touch==='On'||pr.touch==='Auto'&&(matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0)
  $('streamStrip').hidden=state!=='fly'||!s?.preparing
  $('touch').hidden=!touch||state!=='fly'||pr.clean||!!s?.preparing
@@ -124,6 +125,7 @@ for(const k of Object.keys(items)){
 $('sound').onclick=()=>{pr.sound=!pr.sound;refresh()}
 function clear(){keys={};left={};right={};drag=null;fire=false;for(let i of ['left','right'])$(i).querySelector('i').style.transform='';$('gun').classList.remove('down')}
 function fly(reset=true){
+ if(initializationFailed){$('error').hidden=false;return}
  if(pr.mode===MISSION&&!startingMission){if(state==='end')home();dialog('mission');return}
  fullscreen()
  if(pr.sound)try{audio.start()}catch{}
@@ -466,4 +468,15 @@ function loop(t){
  audio.run(s,g?.chase,state==='fly'&&pr.sound)
 }
 refresh();requestAnimationFrame(loop)
-makeView($('world')).then(view=>{r=view;loaded=true;refresh();if(waiting)fly()}).catch(e=>{ $('load').textContent='Flight unavailable · reload';throw e })
+makeView($('world')).then(view=>{
+ r=view;loaded=true;refresh();if(waiting)fly()
+}).catch(error=>{
+ initializationFailed=true
+ waiting=false
+ startingMission=false
+ $('load').classList.remove('ready')
+ $('load').textContent='Flight unavailable · reload'
+ $('error').querySelector('span').textContent='The flight engine could not initialize. Reload the page to try again.'
+ $('error').hidden=false
+ console.error('Flight engine initialization failed',error)
+})

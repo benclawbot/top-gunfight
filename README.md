@@ -321,3 +321,7 @@ Swiss flights can launch while distant scenery and other aircraft artwork stream
 ![Léman Escort in Edge after takeoff](docs/leman49.jpg)
 
 Swiss runway starts now request terrain directly below the aircraft and limit mesh detail near the runway so terrain can load within the cache budget. Takeoff, collision and recovery share the measured surface. Léman Escort gives the player more time to intercept the incoming flight from the west. The hangar displays the aircraft without an opacity transition. Readable errors can be dismissed, and rejected objects remain available in the browser console.
+
+### Game error reporting · V50
+
+The hangar reports failures from the flight engine bundle and its initialization. Unrelated browser and extension promise rejections remain in the browser console. The regression check covers the disconnected-provider message and verifies that genuine bundle load failures remain visible.
