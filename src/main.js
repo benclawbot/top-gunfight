@@ -184,7 +184,7 @@ function act(a){
  if(state!=='fly')return
  if(a==='pause'){dialog('pause');return}
  if(a==='view'){dialog('view');return}
- if(s.preparing&&a!=='cam')enterSwissFlight()
+ if(s.preparing)return
  if(a==='lock'||a==='center'||a==='reset'||a==='eye')g.entryLook=false
  if(a==='lock'){s.toggle();g.track=true;g.override=0;if(!s.a.lock)g.center(false,g.chase)}
  if(a==='missile')s.launch(s.a)
@@ -408,14 +408,16 @@ function loop(t){
    draw()
    const sample=swiss.preparationStatus(t)
    const gate=sceneryGate.update(t,{...sample,covered:sample.covered&&(!s.runway||s.runwayReady)})
-   const stage=!sample.covered||!sample.terrainSettled?'Preparing terrain and aerial imagery…':
+   const stage=s.runway&&!s.runwayReady?'Locating runway surface…':!sample.covered||!sample.terrainSettled?'Preparing terrain and aerial imagery…':
      !sample.detailsSettled?'Preparing visible buildings and vegetation…':
      !sample.cockpitSettled?'Preparing cockpit artwork…':!sample.photosSettled?'Finishing nearby photography…':'Preparing the final graphics frame…'
    const count=[sample.covered&&sample.terrainSettled,sample.detailsSettled,sample.photosSettled].filter(Boolean).length
    $('sceneryProgress').value=gate.settled?3:Math.min(2,count)
    const failures=sample.detailFailures?.buildings||sample.detailFailures?.vegetation
-   const delayed=gate.timedOut||gate.elapsed>=60000||!!failures
-   const note=failures?'Decorative scenery failed to load. Retry or return to the menu.':delayed?'Still waiting on scenery. You can retry or return to the menu.':stage
+   const delayed=!gate.settled&&(gate.timedOut||gate.elapsed>=18000)
+   const note=gate.settled?'Finishing graphics…':delayed?
+    (s.runway&&!s.runwayReady?'Waiting for the runway surface.':!sample.covered||!sample.localGround?'Waiting for terrain at the start point.':'Waiting for the first rendered frame.'):
+    failures&&sample.covered?'Decorative scenery failed to load. Preparing the available terrain…':stage
    if($('sceneryStatus').textContent!==note)$('sceneryStatus').textContent=note
    $('retryTiles').hidden=!delayed
    if(!gate.settled){sceneryFence?.dispose();sceneryFence=null;return}

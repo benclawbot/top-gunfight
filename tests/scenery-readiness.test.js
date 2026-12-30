@@ -96,3 +96,21 @@ test('rolling photo image uploads and fades actually settle before the preparati
   if(originalNow)Object.defineProperty(performance,'now',originalNow);else delete performance.now
  }
 })
+
+test('launch on stable local terrain despite background queues, never on timeout alone',()=>{
+ const gate=createSceneryGate()
+ const sample={...ready,terrainSettled:false,photosSettled:false,detailsSettled:false,
+  localGround:true,terrainTiles:8,detailTiles:3,cockpitSettled:true,aerial:{resident:6}}
+ gate.reset(0)
+ assert.equal(gate.update(7200,sample).settled,false)
+ assert.equal(gate.update(8000,{...sample,signature:'new detail'}).settled,true)
+ for(const field of ['covered','localGround','frameRendered','terrainTiles']){
+  assert.equal(gate.update(62000,{...sample,[field]:false}).settled,false)
+ }
+ gate.reset(0)
+ const stalled={...sample,detailTiles:0,aerial:{resident:0},cockpitSettled:false}
+ assert.equal(gate.update(17000,stalled).settled,false)
+ assert.equal(gate.update(18000,stalled).settled,true)
+ gate.reset(18001)
+ assert.equal(gate.update(18002,stalled).settled,false)
+})

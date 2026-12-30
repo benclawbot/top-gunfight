@@ -88,7 +88,9 @@ export function alpineCockpit(scene,source,loader=typeof document!=='undefined'?
   }
   return Object.assign((u,v)=>project(point(u,v).applyQuaternion(actor.q).add(panel.position)),{customDisplays})
  }
- update.preparationReady=()=>pending===0&&wide.every(asset=>asset.status!=='loading')
+ update.preparationReady=actor=>actor
+  ?wide[decks[actor.modelId]?.[0]??actor.type]?.status!=='loading'
+  :pending===0&&wide.every(asset=>asset.status!=='loading')
  update.dispose=()=>{
   lcd?.dispose();glass.material.dispose();glass.geometry.dispose()
   disposed=true;scene.remove(shell,panel)

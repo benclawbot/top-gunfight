@@ -1,16 +1,24 @@
 // Presentation-only loading gate. A timeout is a visible error state, never a
 // reason to expose incomplete scenery. All work is scoped to the current view.
 export function createSceneryGate({settleMs=650,timeoutMs=60000}={}){
-  let start=null,stableSince=null,signature=null
+  let start=null,stableSince=null,signature=null,baseSince=null
   return {
-    reset(time){start=time;stableSince=null;signature=null},
+    reset(time){start=time;stableSince=null;signature=null;baseSince=null},
     update(time,sample){
       if(start===null)start=time
       const ready=!!sample?.covered && !!sample?.terrainSettled && !!sample?.detailsSettled && !!sample?.photosSettled && !!sample?.frameRendered
       const next=sample?.signature??''
       if(!ready){stableSince=null;signature=null}
       else if(stableSince===null||signature!==next){stableSince=time;signature=next}
-      const settled=ready&&time-stableSince>=settleMs
+      // Require a continuously covered, drawn view. Once the base is stable,
+      // distant tile churn and optional downloads must not restart the clock.
+      const base=sample?.covered&&sample.frameRendered&&sample.terrainTiles>0&&sample.localGround
+      if(!base)baseSince=null
+      else if(baseSince===null)baseSince=time
+      const elapsed=time-start
+      const progressive=base&&time-baseSince>=settleMs&&elapsed>=8000&&
+        ((sample.cockpitSettled&&sample.aerial?.resident>0&&(sample.detailsSettled||sample.detailTiles>0))||elapsed>=18000)
+      const settled=!!(progressive||(ready&&time-stableSince>=settleMs))
       return {settled,timedOut:!settled&&time-start>=timeoutMs,elapsed:Math.max(0,time-start)}
     },
   }

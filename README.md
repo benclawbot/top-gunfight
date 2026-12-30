@@ -309,3 +309,9 @@ The Swiss WebGL renderer selects the panel by airframe ID. Flight displays use s
 * The generic Eagle uses an [F-15C reference](https://downloads.justflight.com/support/manuals/DCDesignsF-15EagleManual.pdf#page=15). The [Super Hornet](https://studylib.net/doc/28476124/-12-01-2004-12-01-2004-0--revision---f18-ef-000) uses a Block II style front seat.
 * The [F-22](https://raptor4007.com/cockpit.html) and [Rafale C](https://www.dassault-aviation.com/en/defense/rafale/synthesise-and-facilitate/) use right-hand sticks and distinct display layouts. The [Mirage 2000D](https://www.petit-fichier.fr/2014/12/07/dossier-crash-mirage-2000d-lfso-1/dossier-crash-mirage-2000d-lfso.pdf#page=4) retains conventional gauges.
 * The two [Su-35 family](https://milavia.net/aircraft/su-35/su-35.htm) entries share twin screens with different default pages chosen for gameplay. The [Su-57](https://redsamovar.com/2018/02/16/dossier-sukhoi-su-57-pak-fa-la-releve-de-la-garde/) has a wider pair and upper strip.
+
+### Swiss startup · V48
+
+![Geneva High Detail startup test](docs/geneva48.jpg)
+
+Swiss flights can launch while distant scenery and other aircraft artwork stream. After eight seconds the loader accepts stable visible terrain with a local surface hit, nearby imagery, detail coverage or completed detail layers, and the selected cockpit ready or using its fallback. After eighteen seconds optional assets can finish during flight. Runway confirmation and a completed graphics frame are still required where applicable. Missing terrain keeps Retry and Cancel available.

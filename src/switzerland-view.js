@@ -166,7 +166,7 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
   visualRay.firstHitOnly=true
   const visualNDC=new THREE.Vector2()
   let lastCoverageTime=-Infinity,coverage={tested:0,hits:0,covered:false}
-  let lastFrameRendered=false,viewUpdated=false
+  let localGround=false,activeActor=null,lastFrameRendered=false,viewUpdated=false
 
   const terrain = new TilesRenderer(TERRAIN_URL)
   streaming.bindTiles(terrain,'terrain')
@@ -282,6 +282,7 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
     if (canvas.width !== Math.floor(width*ratio) || canvas.height !== Math.floor(height*ratio)) renderer.setSize(width, height, false)
     camera.aspect = width / Math.max(1, height)
     const actor = state.a
+    activeActor=actor
     const external = gaze.chase || actor.dead
     let rotation, cameraPosition
     if (!external) {
@@ -379,7 +380,11 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
       if(viewUpdated&&time-lastCoverageTime>=350){
         lastCoverageTime=time
         let tested=0,hits=0
+        localGround=false
         if(terrain.visibleTiles.size){
+          point.set(activeActor.p.x,40000,activeActor.p.z)
+          raycaster.set(point,down)
+          localGround=raycaster.intersectObject(terrain.group,true).length>0
           for(const [x,y] of [[-.72,-.82],[0,-.82],[.72,-.82],[-.45,-.44],[.45,-.44],[0,-.16]]){
             visualNDC.set(x,y);visualRay.setFromCamera(visualNDC,camera)
             if(visualRay.ray.direction.y>=-.07)continue
@@ -396,11 +401,11 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
       const detailFailures={buildings:sceneryLayerFailures(buildings),vegetation:sceneryLayerFailures(vegetation)}
       const detailsSettled=[buildings,vegetation].every(layer=>sceneryLayerSettled(layer)&&!(layer?.getPluginByName('FADE_TILES_PLUGIN')?.fadingTiles||0))&&[stats.detailHierarchy,stats.detailParse,stats.detailNetwork].every(laneIdle)
       const queues=[stats.terrainHierarchy,stats.terrainParse,stats.imageryCompose,stats.terrainNetwork,stats.imageryNetwork].every(laneIdle)
-      const cockpitSettled=updatePanel.preparationReady()
+      const cockpitSettled=updatePanel.preparationReady(activeActor)
       const photosSettled=aerial.settled&&queues&&cockpitSettled
       const signature=[terrain.visibleTiles.size,buildings?.visibleTiles.size||0,
         vegetation?.visibleTiles.size||0,aerial.resident,aerial.unavailable].join(':')
-      return {covered:coverage.covered,terrainSettled,detailsSettled,photosSettled:photosSettled&&(scanned?.ready()??true)&&(bakedVisual?.ready()??true),frameRendered:lastFrameRendered,signature,
+      return {localGround,covered:coverage.covered,terrainSettled,detailsSettled,photosSettled:photosSettled&&(scanned?.ready()??true)&&(bakedVisual?.ready()??true),frameRendered:lastFrameRendered,signature,
         terrainTiles:terrain.visibleTiles.size,detailTiles:(buildings?.visibleTiles.size||0)+(vegetation?.visibleTiles.size||0),
         cockpitSettled,detailFailures,terrainBusy:visualBusy(terrain),detailBusy:visualBusy(buildings)+visualBusy(vegetation),aerial,coverage:{...coverage},failed:terrainFailed}
     },
