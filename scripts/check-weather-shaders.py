@@ -94,3 +94,18 @@ void main(){vec3 worldPoint=vec3(testDistance,0.,0.);vec3 cameraPosition=vec3(0.
         pixels.append(sum(1 for i in range(0,len(buf.raw),4) if buf.raw[i]>127))
     assert pixels[0]==1024 and 360<pixels[1]<680 and pixels[2]==0,pixels
     print(f"{label} distance fade: near/mid/far {pixels}")
+# Exact cosmetic mist point shader, with Three's WebGL2-style preamble and
+# resolved stock chunks. Compile both conventional and logarithmic depth.
+mist=json.loads(subprocess.check_output(['node','--input-type=module','-e', '''import * as T from 'three';import {sceneMist} from './src/scene-mist.js';const group=new T.Group();sceneMist(group);const m=group.children[0].material;const expand=s=>s.replace(/#include <(\\w+)>/g,(_,k)=>expand(T.ShaderChunk[k]));console.log(JSON.stringify([expand(m.vertexShader),expand(m.fragmentShader)]))'''],text=True))
+for depth in [False,True]:
+    program=newprog()
+    for n,kind in [(0,0x8B31),(1,0x8B30)]:
+        prefix='#version 300 es\nprecision highp float;\nprecision highp int;\n'+('#define USE_LOGDEPTHBUF\n' if depth else '')
+        prefix+=('#define attribute in\n#define varying out\nuniform mat4 projectionMatrix;uniform mat4 modelViewMatrix;in vec3 position;\n' if n==0 else '#define varying in\nout highp vec4 pc_fragColor;\n#define gl_FragColor pc_fragColor\n')
+        code=prefix+mist[n];shader=create(kind);pointer=c_char_p(code.encode());source(shader,1,byref(pointer),None);compile(shader)
+        ok=I();getiv(shader,0x8B81,byref(ok))
+        if not ok.value:
+            b=create_string_buffer(4096);info(shader,4096,None,b);raise AssertionError(b.value.decode())
+        attach(program,shader)
+    link(program);ok=I();getprog(program,0x8B82,byref(ok));assert ok.value
+    print('Cosmetic mist shader linked, log depth:',depth)

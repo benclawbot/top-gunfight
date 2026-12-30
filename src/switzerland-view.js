@@ -1,6 +1,6 @@
 import {createBakedSwissVisual} from './baked-swiss-visual.js'
 import {createScannedScenery,useScannedScenery} from './scanned-scenery.js'
-import {sceneryDetailProfile} from './scenery-detail-profile.js'
+import {sceneryDetailProfile,selectionResolution} from './scenery-detail-profile.js'
 import {installStructuralScenery} from './structural-scenery.js'
 import {getFoliagePattern} from './foliage-material.js'
 import {sceneryLayerSettled,sceneryLayerFailures,visualBusy} from './scenery-readiness.js'
@@ -206,7 +206,7 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
     // Existing decorative geometry only: empty model containers must not be treated as drawable LODs.
     if(url===BUILDINGS_URL)installStructuralScenery(tiles)
     dressScenery(tiles,url===VEGETATION_URL,scanned)
-    streaming.bindTiles(tiles,url===VEGETATION_URL?'vegetation':'building',url===VEGETATION_URL?1250:800)
+    streaming.bindTiles(tiles,url===VEGETATION_URL?'vegetation':'building',url===VEGETATION_URL?1250:240)
     addReorientation(tiles)
     scene.add(tiles.group)
     return tiles
@@ -264,7 +264,8 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
     // Keep streaming range independent of adaptive pixel-ratio changes. A
     // temporary frame drop must not unload the trees we are approaching.
     const reference=device==='mobile'?640:960
-    tiles.setResolution(sceneryCamera,reference*camera.aspect,reference)
+    const [width,height]=selectionResolution(reference,camera.aspect,camera.fov,sceneryCamera.fov)
+    tiles.setResolution(sceneryCamera,width,height)
     tiles.update()
   }
   const render = (state, gaze, prefs, width, height, quality = 1) => {

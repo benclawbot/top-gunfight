@@ -1,3 +1,5 @@
+import {sceneMist} from './scene-mist.js'
+import {undersideAccessory} from './visual-accessory.js'
 import { exhaust } from './exhaust.js'
 import { skyProbe, prepareJet } from './lighting.js'
 import * as THREE from 'three'
@@ -30,6 +32,7 @@ export class FlightModels {
     fill.position.set(7000, 2000, 7000)
     this.rig.add(fill)
     this.plume = exhaust(this.scene)
+    this.mist = sceneMist(this.scene)
     this.airframes = new Map()
     this.stores = new Map()
     this.pending = new Set()
@@ -156,8 +159,13 @@ export class FlightModels {
         for (let count = 0; count < remaining && slot < pylons.length; count++, slot++) {
           const template = this.stores.get(item.store.id)
           if (!template) continue
-          const key = `pylon:${slot}`, object = this.instance(key, template), [x, y, z] = pylons[slot]
-          const offset = new THREE.Vector3(x, y, z).applyQuaternion(player.q)
+          const [x, , z] = pylons[slot]
+          const actor=this.instances.get('airframe:0')
+          if(!actor?.object.visible)continue
+          const localOffset=undersideAccessory(actor.template,template,x,z)
+          if(!localOffset)continue
+          const key = `pylon:${slot}`, object = this.instance(key, template)
+          const offset = localOffset.applyQuaternion(player.q)
           object.position.copy(player.p).add(offset)
           object.quaternion.copy(player.q).multiply(template.quaternion)
           object.visible = true
@@ -249,6 +257,7 @@ export class FlightModels {
     }
     this.plume(state.a,state.time,external && this.hasAirframe(state.a.modelId))
     this.renderStores(state, actors, external, used)
+    this.mist(state.effects,shared,renderer.domElement.height)
 
 
     if (state.mission?.recovery === 'carrier') {

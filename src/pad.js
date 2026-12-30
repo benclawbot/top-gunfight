@@ -17,9 +17,13 @@ export class Controller{
  u.pitch=y;u.roll=x;u.yaw=(+!!b[15])-(+!!b[14])
  put(1,'missile');put(2,'lock');put(3,'cam');put(4,'flare');put(5,'eye');put(8,'view');put(9,'pause');put(12,'bomb');put(13,'gear');put(10,'nextTarget')
  if(tap(11)){this.held=true;this.pressAt=t;this.used=false}
- if(this.held&&b[11]){u.zoom=-ry;if(Math.abs(ry)>.015)this.used=true}
+ if(this.held&&b[11]){
+ if(Math.abs(ry)>.015){u.zoom=-ry;this.used=true}
+ else if(!this.used&&t-this.pressAt>=650){u.events.push('reset');this.used=true;this.lastTap=-1e5}
+ }
  if(this.held&&!b[11]){
- if(!this.used&&t-this.pressAt<330){let twice=t-this.lastTap<360;u.events.push(twice?'reset':'center');this.lastTap=twice?-1e5:t}
+ if(!this.used){if(t-this.pressAt>=650){u.events.push('reset');this.lastTap=-1e5}
+ else if(t-this.pressAt<330){let twice=t-this.lastTap<360;u.events.push(twice?'reset':'center');this.lastTap=twice?-1e5:t}}
  this.held=false;this.block=true}
  if(!rx&&!ry)this.block=false
  if(!this.held&&!this.block){u.lookX=rx;u.lookY=ry}

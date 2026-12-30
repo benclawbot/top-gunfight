@@ -77,7 +77,7 @@ function gen(r){
 }
 export class Gaze{
  constructor(){this.yaw=this.pitch=this.zy=this.zp=0;this.zoom=1;this.desired=1;this.track=true;this.override=0;this.chase=false;this.orbitX=this.orbitY=0;this.z2=1;this.heading=new Q()}
- center(reset=false){this.zy=this.zp=this.orbitX=this.orbitY=0;this.track=false;this.override=0;if(reset)this.desired=1}
+ center(reset=false,preserveOrbit=!this.chase){this.zy=this.zp=0;if(!preserveOrbit)this.orbitX=this.orbitY=0;this.track=false;this.override=0;if(reset)this.desired=1}
  swap(){this.chase=!this.chase;let z=this.desired;this.desired=this.zoom=this.z2;this.z2=z}
  step(s,u,pref,dt){
  let lookX=u.lookX||0,lookY=u.lookY||0
@@ -92,7 +92,7 @@ export class Gaze{
  }else this.override=Math.max(0,this.override-dt)
  if(this.chase){
  this.orbitX+=lookX*k;this.orbitY=clamp(this.orbitY+lookY*k,-1.43,1.43)
- if(!this.override&&pref.returnOrbit){this.orbitX=damp(this.orbitX,0,3.8,dt);this.orbitY=damp(this.orbitY,0,3.8,dt)}
+
  }
  if(!this.override&&s.a.lock&&this.track){
  if(s.a.los){

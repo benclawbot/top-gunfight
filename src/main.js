@@ -1,3 +1,4 @@
+import {FlightVoice} from './flight-voice.js'
 import {createSceneryGate,beginVisualFence} from './scenery-readiness.js'
 import {flightPrefs,CONTINUOUS,FREE,MISSION,SWISS_FREE,Duel,vec,clamp,sat,rad,qrot} from './sim.js'
 import {makeView,Gaze} from './view.js'
@@ -10,8 +11,8 @@ import {AircraftPreview} from './preview.js'
 import {flightConfig} from './setup.js'
 import {SWISS_AIRFIELDS} from './switzerland.js'
 import {FlightModels} from './flight-models.js'
-const $=i=>document.getElementById(i), hud=instruments($('hud')),pad=new Controller(),audio=new Engine()
-const defaults={air:1,fieldId:'payerne',airframeId:'fa-18f',missionId:'deck-shield',missionDifficulty:1,mode:CONTINUOUS,entry:0,rules:0,level:1,auto:false,open:false,expert:false,sound:true,chase:false,clean:false,touch:'Auto',look:1,follow:10,mark:true,lead:true,invert:false,returnOrbit:true,fps:false,motion:.65,quality:0,canopyRain:false,profiles:{}}
+const $=i=>document.getElementById(i), hud=instruments($('hud')),pad=new Controller(),audio=new Engine(),voice=new FlightVoice()
+const defaults={air:1,fieldId:'payerne',airframeId:'fa-18f',missionId:'deck-shield',missionDifficulty:1,mode:CONTINUOUS,entry:0,rules:0,level:1,auto:false,open:false,expert:false,sound:true,voice:true,chase:false,clean:false,touch:'Auto',look:1,follow:10,mark:true,lead:true,invert:false,returnOrbit:false,fps:false,motion:.65,quality:0,canopyRain:false,profiles:{}}
 const camera={x:0,y:0,z:0,pitch:0,yaw:0,tilt:0,fov:82,distance:37,height:8,offset:0,lens:62,roll:.72}
 let saved={};try{saved=JSON.parse(localStorage.topGunfight||'{}')}catch{}
 let pr={...defaults,...flightPrefs(saved)}
@@ -158,12 +159,13 @@ function fly(reset=true){
   g.yaw=.41;g.pitch=.48;g.heading=qrot(g.pitch,-g.yaw,0)
   g.override=.35;g.zy=g.yaw;g.zp=g.pitch;g.entryLook=true
  }
- state='fly';page='';focus=null;clear();refresh();prev=now();document.activeElement?.blur();draw()
+ state='fly';page='';focus=null;clear();refresh();prev=now();document.activeElement?.blur();draw();if(!isSwiss)voice.say('ready',pr.sound&&pr.voice)
 }
 $('fly').onclick=()=>fly()
 function enterSwissFlight(){
  if(!s?.preparing)return
  s.preparing=false
+ voice.say('ready',pr.sound&&pr.voice)
  sceneryFence?.dispose();sceneryFence=null;sceneryGate=null
  $('streamStrip').hidden=true
  clear();refresh()
@@ -184,13 +186,13 @@ function act(a){
  if(a==='view'){dialog('view');return}
  if(s.preparing&&a!=='cam')enterSwissFlight()
  if(a==='lock'||a==='center'||a==='reset'||a==='eye')g.entryLook=false
- if(a==='lock'){s.toggle();g.track=true;g.override=0;if(!s.a.lock)g.center()}
+ if(a==='lock'){s.toggle();g.track=true;g.override=0;if(!s.a.lock)g.center(false,g.chase)}
  if(a==='missile')s.launch(s.a)
  if(a==='bomb'&&s.mission)s.dropBomb(s.a)
  if(a==='gear'&&s.mission)s.toggleGear(s.a)
  if(a==='nextTarget'&&s.mission){s.nextTarget();g.track=true;g.override=0;g.entryLook=false}
  if(a==='flare')s.flare(s.a)
- if(a==='eye'){if(!s.a.lock){s.toggle();g.track=true}else if(g.track)g.center();else {g.track=true;g.override=0}}
+ if(a==='eye'){if(!s.a.lock){s.toggle();g.track=true}else if(g.track)g.center(false,g.chase);else {g.track=true;g.override=0}}
  if(a==='center'||a==='reset')g.center(a==='reset')
  if(a==='cam'){g.swap();pr.chase=g.chase;refresh()}
  if(a==='clean'){pr.clean=!pr.clean;refresh()}
@@ -209,8 +211,9 @@ function resume(){
  if(state==='end'){home();return}
  state=backTo||'menu';page='';focus=null;clear();refresh();prev=now();document.activeElement?.blur()
 }
-function home(){sceneryFence?.dispose();sceneryFence=null;sceneryGate=null;state='menu';page='';startingMission=false;focus=null;s=null;g=null;history=[];og=os=null;pr.clean=false;clear();refresh()}
+function home(){voice.stop();sceneryFence?.dispose();sceneryFence=null;sceneryGate=null;state='menu';page='';startingMission=false;focus=null;s=null;g=null;history=[];og=os=null;pr.clean=false;clear();refresh()}
 function finish(add=true){
+ if(add)voice.say('complete',pr.sound&&pr.voice)
  if(add&&pr.mode===1&&s.outcome!=='Draw')scores[s.outcome==='Victory'?0:1]++
  state='end';page='end';clear();$('modal').classList.remove('view','picker')
  let series=pr.mode===1
@@ -218,6 +221,7 @@ function finish(add=true){
  refresh();focus=null
 }
 function dialog(p){
+ if(p==='pause')voice.stop()
  if(state!=='modal')backTo=state
  state='modal';page=p;clear();focus=null
  const op=option,sl=slider,b=button
@@ -235,8 +239,8 @@ function dialog(p){
  }
  if(p==='pause')content='<h1>Paused</h1><p>'+AIRFRAMES[s.a.modelId].name+' · '+items.mode[pr.mode]+'</p>'+b('Resume','resume',1)+b('Adjust view','view')+b('Controls','help')+b('Settings','prefs')+b('Restart flight','restart')+(s.continuous?b('End flight','endflight'):'')+b('Flight setup','home')
  if(p==='help')content='<h1>Flight controls</h1><table><tr><th>Action</th><th>Controller</th><th>Keyboard</th></tr>'+
- [['Pitch / roll','Left stick','W S / A D'],['Throttle + / –','RT / LT','R / F'],['Rudder','D-pad L / R','Q / E'],['Cannon','A','Space'],['Air-to-air missile','B','M'],['Ground store','D-pad up','G'],['Landing gear','D-pad down','L'],['Next bogey','L3','N'],['Flares','LB','X'],['Lock target','X','T'],['Follow / hold view','RB','H'],['Camera','Y','C'],['Look','Right stick','Drag'],['Zoom','Hold R3 + ↑ ↓','Wheel'],['Recenter','Tap R3','V'],['Reset zoom','Double R3','Z'],['View setup','View','Tab'],['Pause','Menu','P / Esc']].map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</table><p>Continuous keeps you flying after a loss and brings in new opponents. The score shows kills and losses. Pause and choose End flight to see your replay. Quick duel ends after one encounter.</p><p>Pull back to climb. Bank and pull to turn. A visual lock follows the opponent with your head. Point the jet at the target until READY appears to fire a missile.</p><p>Touch: drag the left stick to fly and the right to look. Hold the right center, then slide up or down to zoom. Tap twice to reset. Slide THR for power.</p>'+b('Done','back',1)
- if(p==='prefs')content='<h1>Settings</h1>'+op('Sound','sound')+op('Touch controls','touch',['Auto','On','Off'])+op('Opponent','level',['Rookie','Veteran','Ace'])+op('Start locked','auto')+op('Missiles before merge','open')+op('Expert flight','expert')+op('Invert pitch','invert')+op('Target marker','mark')+op('Cannon lead cue','lead')+op('Show FPS','fps')+op('Rendering','quality',['Adaptive','Performance','High detail'])+op('Canopy rain (visual)','canopyRain')+sl('Look sensitivity','look',.4,2.4,.1)+sl('Tracking speed','follow',4,18)+sl('Head motion','motion',0,1,.05)+b('Done','back',1)
+ [['Pitch / roll','Left stick','W S / A D'],['Throttle + / –','RT / LT','R / F'],['Rudder','D-pad L / R','Q / E'],['Cannon','A','Space'],['Air-to-air missile','B','M'],['Ground store','D-pad up','G'],['Landing gear','D-pad down','L'],['Next bogey','L3','N'],['Flares','LB','X'],['Lock target','X','T'],['Follow / hold view','RB','H'],['Camera','Y','C'],['Look','Right stick','Drag'],['Zoom','Hold R3 + ↑ ↓','Wheel'],['Recenter','Tap R3','V'],['Reset view + zoom','Hold R3 (650 ms) / double R3','Z'],['View setup','View','Tab'],['Pause','Menu','P / Esc']].map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</table><p>Continuous keeps you flying after a loss and brings in new opponents. The score shows kills and losses. Pause and choose End flight to see your replay. Quick duel ends after one encounter.</p><p>Pull back to climb. Bank and pull to turn. A visual lock follows the opponent with your head. Point the jet at the target until READY appears to fire a missile.</p><p>Touch: drag the left stick to fly and the right to look. Hold the right center, then slide up or down to zoom. Tap twice to reset. Slide THR for power.</p>'+b('Done','back',1)
+ if(p==='prefs')content='<h1>Settings</h1>'+op('Sound','sound')+op('Voice announcements','voice')+op('Touch controls','touch',['Auto','On','Off'])+op('Opponent','level',['Rookie','Veteran','Ace'])+op('Start locked','auto')+op('Missiles before merge','open')+op('Expert flight','expert')+op('Invert pitch','invert')+op('Target marker','mark')+op('Cannon lead cue','lead')+op('Show FPS','fps')+op('Rendering','quality',['Adaptive','Performance','High detail'])+op('Canopy rain (visual)','canopyRain')+sl('Look sensitivity','look',.4,2.4,.1)+sl('Tracking speed','follow',4,18)+sl('Head motion','motion',0,1,.05)+b('Done','back',1)
  if(p==='mission'){
   const mission=missionById(pr.missionId),aircraft=missionAircraft(),fit=loadoutFor(mission.id,pr.airframeId),threat=difficultyFor(mission.id,pr.missionDifficulty)
   const core=MISSIONS.filter(m=>!m.switzerland),swissOps=MISSIONS.filter(m=>m.switzerland),runway=mission.switzerland?mission.airfield.name+' · RWY '+mission.runway:null
@@ -245,7 +249,7 @@ function dialog(p){
   content='<div class="operation">'+(mission.switzerland?'Switzerland':'Island and carrier')+' &nbsp; / &nbsp; '+operation[mission.role]+'</div><h1>'+mission.title+'</h1><p>'+mission.brief+'</p><label>Mission <select data-mission="mission"><optgroup label="Top Gunfight sorties">'+core.map(m=>'<option value="'+m.id+'" '+(m.id===mission.id?'selected':'')+'>'+m.title+'</option>').join('')+'</optgroup><optgroup label="Switzerland operations">'+swissOps.map(m=>'<option value="'+m.id+'" '+(m.id===mission.id?'selected':'')+'>'+m.title+'</option>').join('')+'</optgroup></select></label><label>Aircraft <select data-mission="aircraft">'+aircraft.map(a=>'<option value="'+AIRFRAME_IDS.find(id=>AIRFRAMES[id]===a)+'" '+(a===AIRFRAMES[pr.airframeId]?'selected':'')+'>'+a.name+'</option>').join('')+'</select></label><label>Threat level <select data-mission="difficulty">'+['Rookie','Veteran','Ace'].map((x,i)=>'<option '+(pr.missionDifficulty===i+1?'selected':'')+'>'+x+'</option>').join('')+'</select></label><div class="base"><span>Launch &amp; recovery<b>'+base+'</b></span><span>Hostiles<b>'+threat.bogeys+'</b></span></div><h2>Automatic loadout</h2><ul class="stores">'+stations+'</ul>'+b('Launch sortie','launchMission',1)+b('Back to hangar','back')
  }
  if(p==='view'){
- content='<h1>'+(g.chase?'Chase view':'Pilot view')+'</h1>'+b(g.chase?'Switch to cockpit':'Switch to chase','swap')+(g.chase?sl('Distance','distance',18,90)+sl('Height','height',0,50)+sl('Offset','offset',-9,9)+sl('Field of view','lens',40,100)+sl('Roll follow','roll',0,1,.05)+op('Return orbit','returnOrbit'):sl('Field of view','fov',55,115)+sl('Seat height','y',-10,11)+sl('Fore / aft','z',-13,13)+sl('Lean','x',-11,11)+sl('Pitch','pitch',-24,24)+sl('Yaw','yaw',-45,45)+sl('Head tilt','tilt',-25,25))+b('Save preset','save')+b('Recall preset','recall')+b('Reset view','reset')+b('Resume','resume',1)
+ content='<h1>'+(g.chase?'Chase view':'Pilot view')+'</h1>'+b(g.chase?'Switch to cockpit':'Switch to chase','swap')+(g.chase?sl('Distance','distance',18,90)+sl('Height','height',0,50)+sl('Offset','offset',-9,9)+sl('Field of view','lens',40,100)+sl('Roll follow','roll',0,1,.05):sl('Field of view','fov',55,115)+sl('Seat height','y',-10,11)+sl('Fore / aft','z',-13,13)+sl('Lean','x',-11,11)+sl('Pitch','pitch',-24,24)+sl('Yaw','yaw',-45,45)+sl('Head tilt','tilt',-25,25))+b('Save preset','save')+b('Recall preset','recall')+b('Reset view','reset')+b('Resume','resume',1)
  }
  $('card').dataset.page=p; $('card').innerHTML=content;$('card').scrollTop=0;refresh()
  $('modal').classList.toggle('view',p==='view')
@@ -260,6 +264,7 @@ $('card').oninput=e=>{
  if(k in camera)profile()[k]=v;else pr[k]=v
  if(t.type==='range')t.previousElementSibling.textContent=v
  if(k==='sound'&&pr.sound)try{audio.start()}catch{}
+ if((k==='sound'||k==='voice')&&(!pr.sound||!pr.voice))voice.stop()
  if(s){if(!s.mission)s.cfg.level=pr.level;s.cfg.expert=pr.expert;draw()}save()
 }
 function back(){
@@ -330,6 +335,7 @@ for(let name of ['left','right']){
  el.querySelector('i').style.transform=''
  if(name==='left')left={};else{
  if(!mode&&now()-t<250){act(now()-last<380?'reset':'center');last=now()}
+ else if(now()-t>=650&&!mode)act('reset')
  right={};el.querySelector('span').textContent='LOOK'}})
  if(name==='right')setInterval(()=>{if(right.z!=null)el.querySelector('span').textContent='ZOOM'},100)
 }
@@ -434,10 +440,10 @@ function loop(t){
  acc+=dt
  while(acc>=1/120){s.step(1/120,u);acc-=1/120}
  if(s.life!==life){
-   g.center(true);g.yaw=g.pitch=0;g.track=true;g.entryLook=false;g.wasLocked=false
+   g.center(!g.chase,g.chase);g.yaw=g.pitch=0;g.track=true;g.entryLook=false;g.wasLocked=false
  }
  if(g.entryLook){
- if(s.a.lock||g.chase||u.lookX||u.lookY||u.zoom||u.roll||u.pitch||u.fire){g.entryLook=false;if(!s.a.lock&&!u.lookX&&!u.lookY)g.center()}
+ if(s.a.lock||g.chase||u.lookX||u.lookY||u.zoom||u.roll||u.pitch||u.fire){g.entryLook=false;if(!s.a.lock&&!u.lookX&&!u.lookY)g.center(false,g.chase)}
  else if(s.time>.37){let k=sat(1-(s.time-.37)/1.16);k=k*k*(3-2*k);g.zy=.41*k;g.zp=.48*k;if(!k)g.entryLook=false}}
  g.step(s,u,pr,dt)
  for(let [tag,far] of s.events)if(pr.sound)audio.event(tag,far)

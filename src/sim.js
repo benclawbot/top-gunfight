@@ -36,7 +36,7 @@ export function lineVisible(a,b,ground){
  if(p.length()<c.w*.225)return false}
  return true
 }
-function fly(a,u,dt,assist){
+function fly(a,u,dt,assist,player=false){
  let f=forward(a.q),up=vec(0,1,0).applyQuaternion(a.q),s=a.v.length(),horn=a.type===1
  const performance=a.performance||{},stall=performance.stall||(horn?47:50)
  a.power=clamp(a.power+(u.throttle||0)*dt*.55,0,1.15)
@@ -47,10 +47,14 @@ function fly(a,u,dt,assist){
  let pull=clamp(u.pitch||0)
  let bank=vec(1,0,0).applyQuaternion(a.q).y
  let rr=-(u.roll||0)*(horn?2.45:2.16)*(performance.roll||1)*(.26+.74*lift)+a.wing*.32
- let pr=pull*rate*(pull<0?.65:1)-.38*(1-lift)-.035*a.tail
- if(assist){pr+=.042*(up.y-1);if(Math.abs(u.roll||0)<.01&&Math.abs(bank)<.19&&up.y>.65)rr-=bank*1.65}
+ // Arcade pilot: never force pitch or roll toward upright during inverted flight.
+ // At very low game speed retain a small amount of input response; represent
+ // loss of lift as descent, rather than an involuntary nose rotation.
+ const gameRate=player?Math.max(rate,.09):rate
+ let pr=pull*gameRate*(pull<0?.65:1)-(player?0:.38*(1-lift))-.035*a.tail
+ if(assist&&(!player||up.y>.65)){if(!player)pr+=.042*(up.y-1);if(Math.abs(u.roll||0)<.01&&Math.abs(bank)<.19&&up.y>.65)rr-=bank*1.65}
  a.pr=damp(a.pr,pr,5,dt);a.rr=damp(a.rr,rr,6,dt)
- a.yr=damp(a.yr,-(u.yaw||0)*.25*lift+bank*(assist?.105:.042)+a.engine*.033,4,dt)
+ a.yr=damp(a.yr,-(u.yaw||0)*.25*lift+bank*(player&&up.y<.65?0:assist?.105:.042)+a.engine*.033,4,dt)
  a.q.multiply(qrot(a.pr*dt,a.yr*dt,a.rr*dt)).normalize()
  // Velocity trails the nose at high incidence. Thrust, induced drag and climb trade energy.
  let aoa=a.v.angleTo(f),target=forward(a.q)
@@ -61,7 +65,7 @@ function fly(a,u,dt,assist){
  const maxSpeed=(performance.maxMach||2)*soundSpeed
  s=clamp(s+(thrust-drag-9.81*f.y)*dt,stall,maxSpeed)
  a.v.normalize().lerp(target,1-Math.exp(-dt*(3.25+3.1*lift)))
- a.v.y-=(1-lift)*dt*.22
+ a.v.y-=(1-lift)*dt*(player?1.1:.22)
  a.v.setLength(s);a.speed=s;a.p.addScaledVector(a.v,dt)
 }
 // Position sampled from the actual wing sweep rather than the fuselage center.
@@ -368,7 +372,7 @@ export class Duel{
  }
  for(let p of [a,...this.bogeys]){
  if(p.dead){p.v.y-=dt*23;p.p.addScaledVector(p.v,dt);p.q.multiply(qrot(0,0,dt));continue}
- fly(p,p===a?u:(controls.get(p)||cpu),dt,p!==a||!this.cfg.expert)
+ fly(p,p===a?u:(controls.get(p)||cpu),dt,p!==a||!this.cfg.expert,p===a)
  if(this.n%4===0&&(Math.abs(p.g)>3.4||p.wake)){
   const wake=wingWake(p,this.time)
   p.wake=[wake,...(p.wake||[]).slice(0,WAKE_SAMPLES-1)]

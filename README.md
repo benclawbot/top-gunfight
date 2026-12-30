@@ -11,6 +11,14 @@ The mission catalog includes **20 Swiss sorties** across 18 named airfields, wit
 All aircraft still have adjustable cockpit and chase views with separate zoom levels, plus the existing cannon, missile, flare, head-tracking and throttle controls.
 
 
+## V46 · Arcade flight and visual presentation
+
+A manually adjusted chase orbit is retained after stick release, camera switches and respawn. Hold R3 without moving it for 650 ms to reset angle and zoom; the existing hold-and-tilt zoom gesture remains. Inverted player flight no longer receives unwanted pitch/level corrections; low game speed produces descent rather than a forced nose rotation. The decorative scenery camera preserves pixel scale when widened, and independent buildings fade in more quickly. Existing scenery and geographical coverage are unchanged, and network-streamed assets can still take time to arrive.
+
+Visual-only changes: miniature exterior accessories are placed against the displayed underside instead of floating, arcade streaks are subtler, bright screen-space flashes are reduced, and Swiss scene smoke uses one depth-tested point batch. Optional game announcements select available device-local English speech voices (enhanced voices preferred); no voice service or asset download is needed. These are fictional rendering and UI changes, not real aircraft, weapon or combat-system modeling. Original [Ace Combat 7 game presentation](https://www.bandainamcoent.com/games/ace-combat-7) was consulted as an arcade visual direction reference, not copied.
+
+Verification: 149 automated checks; all eight provided aircraft's geometry-only accessory display checks; native shaders compiled with both depth configurations. Physical controller, mobile voice availability, actual network scenery load times and player-device FPS require device testing.
+
 ## V45 · Cinematic daylight and atmospheric separation
 
 Warmer directional surface illumination, cool indirect fill and cloud shadow, bounded sun halo, coordinated richer sky/cloud color, and approximate linear-light aerial perspective. Less dominant repeated cliff shading. No new render passes, texture assets, changes to terrain geometry, or changes to gameplay. [Matched native scenery checks](docs/cinematic-visual-pass-v45.md). Physical-device FPS has not been measured.

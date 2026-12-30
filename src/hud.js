@@ -29,8 +29,14 @@ export function instruments(canvas){
  let p=pt(m.p),v=pt(m.p.clone().addScaledVector(m.v,m.rocket?-.028:-.012))
  if(lim(p)&&v.d>0){
  if(!external&&m.a===a&&p.d<28)continue
- line(p.x,p.y,v.x,v.y,m.rocket?'#fff9eeaa':'#fe6604aa',m.rocket?3:2.6);line(p.x,p.y,v.x,v.y,'#fffed8',1.25)
- if(m.rocket)fireGlow(p.x,p.y,5)
+ // Preserve the existing visual event path, but avoid thick constant-width
+ // HUD beams. These are small, softly tapered arcade screen effects only.
+ const dx=v.x-p.x,dy=v.y-p.y,len=Math.hypot(dx,dy),cap=Math.min(w,h)*.018
+ if(len>.35){const k=Math.min(1,cap/len),ex=p.x+dx*k,ey=p.y+dy*k
+  const paint=c.createLinearGradient(p.x,p.y,ex,ey)
+  paint.addColorStop(0,m.rocket?'#fff0c7bb':'#fff3b7bc');paint.addColorStop(1,'#ed9b4900')
+  line(p.x,p.y,ex,ey,paint,clamp(1300/p.d,.5,1.65))}
+ if(m.rocket)fireGlow(p.x,p.y,clamp(2300/p.d,1,3))
  }}
  for(let e of s.effects)if(e.kind==='flare'){
  let p=pt(e.p);if(lim(p))fireGlow(p.x,p.y,clamp(3800/p.d,2,14)*sat(e.life*1.7))}
@@ -117,7 +123,7 @@ export function instruments(canvas){
   }
   if(returning)label('APPROACH   '+(s.mission.recovery==='carrier'?'140–180':'145–215')+' KT',mid,lineY+17,'#a8eeff',13)
  }
- if(a.flash>0&&lim(sight)){c.save();c.globalAlpha=.47;fireGlow(X-h*.049,Y+h*.065,h*.095);c.restore()}
+ if(!external&&a.flash>0&&lim(sight)){c.save();c.globalAlpha=.12;fireGlow(X-h*.049,Y+h*.065,h*.028);c.restore()}
  const formation=s.cfg.mode===FREE||s.cfg.mode===SWISS_FREE
  const combat=s.cfg.mode===CONTINUOUS
  const elapsed=s.mission||formation?Math.floor(s.time):Math.max(0,360-Math.floor(s.time))

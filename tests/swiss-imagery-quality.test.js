@@ -25,6 +25,6 @@ test('V24 retains V23 ground photo overlay, facade materials and cockpit present
  assert.match(src,/alpineCockpit\(scene,sourceView\)/)
  assert.match(src,/resolution:imageryProfile.resolution/)
  assert.match(src,/streaming.bindImagery\(imagery,imageOverlay\)/)
- assert.match(src,/streaming.bindTiles\(tiles,url===VEGETATION_URL\?'vegetation':'building',url===VEGETATION_URL\?1250:800\)/)
+ assert.match(src,/streaming.bindTiles\(tiles,url===VEGETATION_URL\?'vegetation':'building',url===VEGETATION_URL\?1250:240\)/)
  assert.match(src,/streaming.beginFrame\(\)/)
 })
