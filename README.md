@@ -315,3 +315,9 @@ The Swiss WebGL renderer selects the panel by airframe ID. Flight displays use s
 ![Geneva High Detail startup test](docs/geneva48.jpg)
 
 Swiss flights can launch while distant scenery and other aircraft artwork stream. After eight seconds the loader accepts stable visible terrain with a local surface hit, nearby imagery, detail coverage or completed detail layers, and the selected cockpit ready or using its fallback. After eighteen seconds optional assets can finish during flight. Runway confirmation and a completed graphics frame are still required where applicable. Missing terrain keeps Retry and Cancel available.
+
+### Lausanne departure · V49
+
+![Léman Escort in Edge after takeoff](docs/leman49.jpg)
+
+Swiss runway starts now request terrain directly below the aircraft and limit mesh detail near the runway so terrain can load within the cache budget. Takeoff, collision and recovery share the measured surface. Léman Escort gives the player more time to intercept the incoming flight from the west. The hangar displays the aircraft without an opacity transition. Readable errors can be dismissed, and rejected objects remain available in the browser console.

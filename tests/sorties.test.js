@@ -115,3 +115,13 @@ test('the standard gamepad has independent ground store, gear and contact contro
  assert.deepEqual(controller.poll(input,0).events,['bomb','gear','nextTarget'])
  assert.deepEqual(controller.poll(input,20).events,[])
 })
+
+test('Léman Escort allows a runway departure before the first breach',()=>{
+ const mission=MISSIONS.find(m=>m.id==='lake-geneva-escort')
+ for(const difficulty of [1,2,3]){
+  const flight=launch(mission,'fa-18f',difficulty)
+  run(flight,45)
+  assert.equal(flight.outcome,null,flight.cause)
+  assert.ok(flight.bogeys.every(b=>b.p.distanceTo(flight.objective.p)>flight.objective.radius))
+ }
+})

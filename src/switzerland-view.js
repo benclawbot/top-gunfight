@@ -242,7 +242,7 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
       const dx=x-f.local.x, dz=z-f.local.z, axis=f.heading*rad
       return Math.abs(dx*Math.cos(axis)+dz*Math.sin(axis))<135 && Math.abs(-dx*Math.sin(axis)+dz*Math.cos(axis))<f.length*.5+170
     })
-    const height = runway ? runway.local.y : (hit?.point?.y ?? estimated)
+    const height = runway ? (runway.surfaceY??runway.local.y) : (hit?.point?.y ?? estimated)
     if (groundCache.size > 12000) groundCache.clear()
     groundCache.set(key, height)
     return height
@@ -258,6 +258,11 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
   // stretch of the flight path begin loading before entering the frame.
   let nearSurface=false
   const sceneryCamera=new THREE.PerspectiveCamera()
+  // A level pilot camera can exclude the coarse parent below the runway.
+  // Keep a separate downward selection frustum until clear of the field.
+  const surfaceCamera=new THREE.PerspectiveCamera(54,1,1,35000)
+  surfaceCamera.rotation.x=-Math.PI/2
+  let trackingSurface=false
   const setTilesCamera = tiles => {
     if (!tiles) return
     tiles.setCamera(sceneryCamera)
@@ -309,9 +314,21 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
     // Supersampling increases fragment resolution, not terrain cache capacity.
     // Select a stable mesh budget independent of the drawing buffer and DPR.
     const meshHeight=Math.min(height,mobile?410:540)
-    terrain.errorTarget=mobile?3.8:2.7
+    // Limit the runway working set before the fine mesh exhausts the cache.
+    terrain.errorTarget=state.runway&&actor.p.y-state.recovery.y<500?(mobile?8:6):mobile?3.8:2.7
     terrain.setCamera(camera)
     terrain.setResolution(camera,meshHeight*camera.aspect,meshHeight)
+    if(state.runway&&(state.preparing||state.time<8)){
+      surfaceCamera.position.copy(actor.p)
+      surfaceCamera.position.y+=900
+      surfaceCamera.updateMatrixWorld(true)
+      terrain.setCamera(surfaceCamera)
+      terrain.setResolution(surfaceCamera,384,384)
+      trackingSurface=true
+    }else if(trackingSurface){
+      terrain.deleteCamera(surfaceCamera)
+      trackingSurface=false
+    }
     terrain.update()
     const agl=actor.p.y-ground(actor.p.x,actor.p.z)
     nearSurface=agl<800
@@ -323,7 +340,7 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
     setTilesCamera(buildings)
     sceneryCamera.far=2850
     sceneryCamera.updateProjectionMatrix()
-    setTilesCamera(vegetation)
+    if(!state.runway||state.runwayReady)setTilesCamera(vegetation)
     // Noncombat Swiss-free presentation only, independent of all flight state.
     bakedVisual.update(camera,prefs.mode===SWISS_FREE,{buildings:buildings?.visibleTiles?.size||0,vegetation:vegetation?.visibleTiles?.size||0})
     if(sceneryDebug&&performance.now()>=nextSceneryStatus){nextSceneryStatus=performance.now()+850;updateStatus()}
@@ -332,8 +349,12 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
       point.set(actor.p.x, 40000, actor.p.z)
       raycaster.set(point, down)
       const hit = raycaster.intersectObject(terrain.group, true)[0]
-      if (hit && Math.abs(hit.point.y - state.recovery.y + 14) < 32) {
-        actor.p.y = Math.max(actor.p.y, hit.point.y + 14)
+      const field=fieldPositions.find(f=>f.lat===state.runway.lat&&f.lon===state.runway.lon)
+      if (field && hit && terrain.visibleTiles.size>2 && Math.abs(hit.point.y-field.local.y)<95) {
+        // Use the same measured plane for takeoff, collision and recovery.
+        if(field.surfaceY!==hit.point.y)groundCache.clear()
+        field.surfaceY=hit.point.y
+        actor.p.y=state.recovery.y=field.surfaceY+14
         state.runwayReady = true
       }
     }

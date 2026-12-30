@@ -129,7 +129,11 @@ export class Duel{
   this.a.msl=0;this.a.bombs=0;this.a.flares=0
   const target=swiss?swissLocal(this.mission.target.lat,this.mission.target.lon,0):null
   const objectivePoint=swiss?vec(target.x,this.ground(target.x,target.z)+55,target.z):null
-  const threatPoint=swiss?vec(target.x+5200,objectivePoint.y+640,target.z-4800):null
+  // Give the Lausanne departure time to intercept before the transport is reached.
+  // The approach follows Lake Geneva from the west (local +X).
+  const threatPoint=this.mission.id==='lake-geneva-escort'
+   ?vec(target.x+27000,objectivePoint.y+900,target.z-3000)
+   :swiss?vec(target.x+5200,objectivePoint.y+640,target.z-4800):null
   this.b=swiss?plane(cfg.air?0:1,threatPoint.x,threatPoint.y,threatPoint.z,runwayYaw+pi):plane(cfg.air?0:1,base.x,base.y+520,base.z-3200,pi)
   this.b.speed=208;this.b.v=forward(this.b.q).multiplyScalar(this.b.speed);this.b.lock=true
   this.bogeys=[this.b]
