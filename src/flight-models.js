@@ -1,3 +1,4 @@
+import {solarTime} from './lighting-cycle.js'
 import {sceneMist} from './scene-mist.js'
 import {undersideAccessory} from './visual-accessory.js'
 import { exhaust } from './exhaust.js'
@@ -21,14 +22,15 @@ export class FlightModels {
     this.renderer = null
     this.scene = new THREE.Scene()
     this.camera = new THREE.PerspectiveCamera(70, 1, .08, 50000)
-    this.scene.environment = skyProbe()
+    this.scene.environment = skyProbe(false,true)
     this.rig = new THREE.Group()
     this.scene.add(this.rig)
-    this.rig.add(new THREE.HemisphereLight(0xc5dcff, 0x465977, .84))
-    const sun = new THREE.DirectionalLight(0xffe3ba, 3.2)
+    this.hemisphere=new THREE.HemisphereLight(0xc5dcff,0x746959,.6)
+    this.rig.add(this.hemisphere)
+    const sun = this.sun=new THREE.DirectionalLight(0xffe3ba, 3.2)
     sun.position.set(754, 592, -283)
     this.rig.add(sun)
-    const fill = new THREE.DirectionalLight(0xb1d4ff, .62)
+    const fill = this.fill=new THREE.DirectionalLight(0xb1d4ff, .30)
     fill.position.set(7000, 2000, 7000)
     this.rig.add(fill)
     this.plume = exhaust(this.scene)
@@ -205,6 +207,15 @@ export class FlightModels {
     }
     const shared = !!view.sharedRenderer
     this.rig.visible = !shared
+    if(!shared){
+      const daylight=solarTime(state.time)
+      this.sun.position.fromArray(daylight.direction).multiplyScalar(1000)
+      this.sun.intensity=3.35*daylight.direct
+      this.sun.color.setRGB(1,.57+.37*daylight.day,.29+.53*daylight.day)
+      this.hemisphere.intensity=.08+.54*daylight.day+.13*daylight.twilight
+      this.fill.intensity=.03+.20*daylight.day
+      this.scene.environmentIntensity=.045+.47*daylight.day
+    }
     if (!shared && !this.ensureRenderer()) return
     if (shared) {
       if (this.renderer) this.renderer.domElement.hidden = true

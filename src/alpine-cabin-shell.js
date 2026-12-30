@@ -78,7 +78,7 @@ uniform sampler2D panelMap;
 uniform sampler2D pilotMap,rearMap,sidestickMap;
 uniform float hasRear,hasStick,sideStick;
 uniform sampler2D consoleMap;
-uniform float hasPilot,hasConsole;
+uniform float hasPilot,hasConsole,cabinLight;
 varying vec2 shellUV;
 varying float shellSide;
 float cabinHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -118,13 +118,13 @@ void main(){
    if(t>.48&&(hasRear<.5||back.a<.55))discard;
    color=mix(floorCol,back.rgb,hasRear);
  }
- gl_FragColor=vec4(max(color,vec3(0.)),1.);
+ gl_FragColor=vec4(max(color,vec3(0.))*cabinLight,1.);
  #include <colorspace_fragment>
 }`
 export function makeLowerCabinShell(){
   const geometry=makeLowerCabinGeometry()
   const material=new THREE.ShaderMaterial({
-    uniforms:{rearMap:{value:null},sidestickMap:{value:null},sideStick:{value:0},hasRear:{value:0},hasStick:{value:0},panelMap:{value:null},pilotMap:{value:null},consoleMap:{value:null},hasPilot:{value:0},hasConsole:{value:0}},
+    uniforms:{cabinLight:{value:1},rearMap:{value:null},sidestickMap:{value:null},sideStick:{value:0},hasRear:{value:0},hasStick:{value:0},panelMap:{value:null},pilotMap:{value:null},consoleMap:{value:null},hasPilot:{value:0},hasConsole:{value:0}},
     vertexShader:CABIN_SHELL_VERTEX,fragmentShader:CABIN_SHELL_FRAGMENT,
     side:THREE.DoubleSide,transparent:true,blending:THREE.NoBlending,
     depthTest:false,depthWrite:false,toneMapped:false,fog:false,

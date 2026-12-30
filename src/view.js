@@ -1,3 +1,4 @@
+import {solarTime} from './lighting-cycle.js'
 import {makeWeather,NX,NY,NZ,VARIANTS,paintCanopyRain} from './weather.js'
 import {Q,V,vec,qrot,forward,clamp,sat,rad,pi,blend,damp,local,cloudbank,random,field,wingWake,WAKE_SAMPLES} from './sim.js'
 import {pipeline} from './gpu.js'
@@ -261,9 +262,10 @@ export async function makeView(parent){
  let p=pos.clone().applyMatrix4(inverse),d=-p.z||.00001
  return {x:.5+F*p.x/d/W,y:.5-F*p.y/d/H,d,f:F/W}}
  function billboard(m,p,w,h=w){draw(m,mat(p,rot,vec(w,h,1)))}
+ let daylight=solarTime(0)
  function renderJet(a,g,inside){
  let j=jets[a.type],p=a.p,b=mat(p,a.q),sweep=a.type?0:a.sweep*.69
- let sun=vec(.754,.592,-.283).applyQuaternion(a.q.clone().invert())
+ let sun=vec(...daylight.direction).applyQuaternion(a.q.clone().invert())
  let lighting=.52+.43*sat(sun.y)+.08*Math.abs(sun.x),spec=13*sat(sun.y*2-.5)
  draw(inside?j.back:j.body,b,lighting,spec)
  for(let k=0;k<2;k++){
@@ -323,6 +325,8 @@ export async function makeView(parent){
  let reflected=-10
  function render(s,g,pr,width,height,res){
  let a=s.a,b=s.b,ar=width/height
+ daylight=solarTime(s.time)
+ if(!gpu)canvas.style.filter='brightness('+(.30+.70*daylight.day)+')'
  let w=Math.max(32,Math.round(width*res)),h=Math.max(32,Math.round(height*res))
  if(w*h>2500000){w=Math.floor(Math.sqrt(2470000*ar));h=Math.floor(w/ar)}
  if(W!==w||H!==h){W=canvas.width=w;H=canvas.height=h;if(!gpu)pix=new ImageData(new Uint8ClampedArray(buf,r.pixels(),w*h*4),w,h)}
@@ -348,7 +352,7 @@ export async function makeView(parent){
  F=Math.max(H*1.05,Math.min(W,H*2.2))*.5/Math.tan(pr.lens*rad*.5)*magnif
  }
  if(gpu){
-  const light=vec(.754,.592,-.283).normalize()
+  const light=vec(...daylight.direction).normalize()
   const transform=new Matrix4().lookAt(light,zero,vec(0,1,0)).setPosition(a.p).invert()
   const projection=new Matrix4().makeScale(1/12,1/12,-1/12).multiply(transform)
   const model=mat(a.p,a.q),j=jets[a.type],parts=[[j.body,model]]
@@ -419,7 +423,7 @@ export async function makeView(parent){
  }
  if(!pr.originalCockpit){
   draw(shell,eye);draw(side,eye);draw(harness,eye)
-  let sun=vec(.754,.592,-.283).applyQuaternion(a.q.clone().invert())
+  let sun=vec(...daylight.direction).applyQuaternion(a.q.clone().invert())
   draw(rims[a.type],eye,.91+.2*sun.y,.42*sun.x)
  }
  }

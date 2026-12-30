@@ -325,3 +325,11 @@ Swiss runway starts now request terrain directly below the aircraft and limit me
 ### Game error reporting · V50
 
 The hangar reports failures from the flight engine bundle and its initialization. Unrelated browser and extension promise rejections remain in the browser console. The regression check covers the disconnected-provider message and verifies that genuine bundle load failures remain visible.
+
+### Dynamic illumination and grounded scenery · V51
+
+![Fixed-camera Lausanne render at four times of day](docs/day-cycle51.jpg)
+
+Swiss and island flights now advance through a summer day in 60 minutes of active flight time. Each departure begins at 15:00. The HUD shows the simulated local time. The Swiss renderer uses one moving sun with directional shadows at normal and High Detail quality, cooler sky fill, a prefiltered environment probe, physically based building materials and animated cloud shading. Lake reflections and cockpit brightness follow the same clock. Night windows and moonlight make the changing conditions visible. The island renderer uses the dynamic sky and sun with its existing baked scenery shadow data.
+
+Swiss preparation now checks that raycast terrain is at a plausible geographic elevation. A dedicated downward terrain camera and a bounded startup mesh budget prioritize the local ground before exposing the flight. The four comparison frames use the same camera and aircraft pose; their clock was advanced by the local render test harness. The illumination is a real-time approximation of indirect light, with local shadow maps. The test does not establish full GPU ray-traced global illumination or hardware frame rates.

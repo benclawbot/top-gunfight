@@ -73,6 +73,6 @@ export const FOLIAGE_GLSL=FOLIAGE_VARYING+`
    float bark=textureGrad(foliagePattern,buv,bx,by).a;
    leaf=mix(vec3(.052,.033,.019),vec3(.141,.091,.052),bark);
   }
-  return leaf*light*vec3(.96,1.0,.91);
+  return leaf*vec3(.96,1.0,.91);
  }
 `

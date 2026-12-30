@@ -22,7 +22,7 @@ export function makeWeather(){
 export function skyPass(gl,compile,weather){
  const prog=compile('#version 300 es\n'+cloudVS,'#version 300 es\n'+cloudFS)
  const U={}
- for(let k of ['lens','rect','toWorld','cloud','style','volume','depthCodec'])U[k]=gl.getUniformLocation(prog,k)
+ for(let k of ['lens','rect','toWorld','cloud','style','volume','depthCodec','solarEnabled','solarDirection','solarDay','solarTwilight','solarDirect'])U[k]=gl.getUniformLocation(prog,k)
  const T=gl.TEXTURE_3D
  gl.activeTexture(gl.TEXTURE6);gl.bindTexture(T,gl.createTexture())
  for(let x of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T,gl.TEXTURE_WRAP_R])gl.texParameteri(T,x,gl.CLAMP_TO_EDGE)
@@ -30,10 +30,11 @@ export function skyPass(gl,compile,weather){
  gl.texImage3D(T,0,gl.RG8,NX,NY,NZ*VARIANTS,0,gl.RG,gl.UNSIGNED_BYTE,weather.pixels)
  gl.activeTexture(gl.TEXTURE0)
  const basis=new Float32Array(9)
- return (camera,fx,fy,detail)=>{
+ return (camera,fx,fy,detail,solar=null)=>{
   const m=camera.elements,draw=[]
   basis.set([m[0],m[1],m[2],m[4],m[5],m[6],m[8],m[9],m[10]])
   gl.useProgram(prog)
+  if(solar){gl.uniform1f(U.solarEnabled,1);gl.uniform3fv(U.solarDirection,solar.direction);gl.uniform1f(U.solarDay,solar.day);gl.uniform1f(U.solarTwilight,solar.twilight);gl.uniform1f(U.solarDirect,solar.direct)}
   gl.uniformMatrix3fv(U.toWorld,false,basis)
   gl.uniform2f(U.lens,fx,fy)
   gl.uniform1i(U.volume,6);gl.uniform3f(U.depthCodec,.8,1e6,0)

@@ -2,10 +2,10 @@ import * as THREE from 'three'
 
 // A compact high dynamic range sky probe. Three prefilters the radiance for
 // each roughness level, giving painted skins, metal and glass different reflections.
-export function skyProbe(dawn=false) {
+export function skyProbe(dawn=false,indirectOnly=false) {
  const w=256,h=128,values=new Uint16Array(w*h*4)
  const sun=new THREE.Vector3(...(dawn?[.8,.27,.51]:[.754,.592,-.283])).normalize()
- const ground=new THREE.Color(dawn?0x374153:0x415465)
+ const ground=new THREE.Color(dawn?0x374153:indirectOnly?0x746d60:0x415465)
  const zenith=new THREE.Color(dawn?0x4c719b:0x4471a2)
  const horizon=new THREE.Color(dawn?0xffdcc1:0xdceaff)
  const light=new THREE.Color(dawn?0xffb469:0xffefd5)
@@ -15,7 +15,7 @@ export function skyProbe(dawn=false) {
   v.set(Math.cos(u)*Math.cos(t),Math.sin(t),Math.sin(u)*Math.cos(t))
   const d=Math.max(0,v.dot(sun))
   p.copy(horizon).lerp(v.y<0?ground:zenith,1-Math.exp(-Math.abs(v.y)*5))
-  const k=1.6*d**12+14*d**200+48*d**1200
+  const k=indirectOnly?0:1.6*d**12+14*d**200+48*d**1200
   const pixel=[p.r+k*light.r,p.g+k*light.g,p.b+k*light.b,1]
   for(let i=0;i<4;i++)values[(y*w+x)*4+i]=THREE.DataUtils.toHalfFloat(pixel[i])
  }

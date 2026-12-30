@@ -12,15 +12,16 @@ export const decks={
  'su-35s':[5,['scope',670,511,274,233],['flight',1018,511,275,233]],
  'su-57':[6,['flight',627,510,313,185],['nav',1026,510,308,185],['strip',903,426,163,33]]
 }
-export function displays(material){
+export function displays(material,cabinLight={value:1}){
  if(typeof document==='undefined')return null
  const canvas=document.createElement('canvas')
  canvas.width=1024;canvas.height=384
  const c=canvas.getContext('2d'),map=new T.CanvasTexture(canvas)
  map.colorSpace=T.SRGBColorSpace;map.generateMipmaps=false;map.minFilter=T.LinearFilter
  material.onBeforeCompile=s=>{
-  s.uniforms.lcd={value:map}
-  s.fragmentShader='uniform sampler2D lcd;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+  s.uniforms.lcd={value:map};s.uniforms.cabinLight=cabinLight
+  s.fragmentShader='uniform sampler2D lcd;uniform float cabinLight;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+   diffuseColor.rgb*=cabinLight;
    vec2 px=(vec2(vMapUv.x,1.-vMapUv.y)*vec2(1961.,802.)-vec2(480.,418.))/vec2(1024.,384.);
    if(all(greaterThanEqual(px,vec2(0.)))&&all(lessThanEqual(px,vec2(1.)))){
     vec4 screenInk=texture2D(lcd,vec2(px.x,1.-px.y));

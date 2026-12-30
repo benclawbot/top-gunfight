@@ -18,7 +18,7 @@ export const BAKED_SWISS_COLOR=[
 function batches(items){const cells=new Map();for(const a of items){const k=Math.floor(a[0]/200)+','+Math.floor(a[1]/200);if(!cells.has(k))cells.set(k,[]);cells.get(k).push(a)}return cells.values()}
 function add(group,geometry,material,items,place){if(!items.length)return;const m=new THREE.InstancedMesh(geometry,material,items.length);
  for(let i=0;i<items.length;i++){d.position.set(0,0,0);d.scale.set(1,1,1);d.rotation.set(0,0,0);place(d,items[i],i,m);d.updateMatrix();m.setMatrixAt(i,d.matrix)}
- m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.computeBoundingSphere();group.add(m)}
+ m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.computeBoundingSphere();m.castShadow=m.receiveShadow=true;group.add(m)}
 export function createBakedSwissVisual({scene,terrain,toLocal,mobile=false,fetcher=globalThis.fetch,loader=new THREE.TextureLoader()}){
  const group=new THREE.Group();group.name='Coarsened decorative scenic assets';group.visible=false;scene.add(group);
  const placeholder=new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1,THREE.RGBAFormat);placeholder.colorSpace=THREE.SRGBColorSpace;placeholder.needsUpdate=true;

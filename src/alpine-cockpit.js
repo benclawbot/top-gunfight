@@ -26,7 +26,7 @@ export function alpineCockpit(scene,source,loader=typeof document!=='undefined'?
  const maps=[]
  const originalShellGeo=shell.geometry
  let disposed=false
- const glass=canopy(shell.material.uniforms),lcd=displays(panel.material)
+ const glass=canopy(shell.material.uniforms),lcd=displays(panel.material,shell.material.uniforms.cabinLight)
  shell.add(glass)
  const wide=[...wideCockpitProfiles,...['f22','rafale','mirage','su35','su57'].map(k=>({...wideCockpitProfiles[1],url:'cockpits/'+k+'.webp'}))].map(profile=>{
   const asset={profile,status:loader?'loading':'failed',map:null,panelGeo:makeWideCockpitGeometry(profile),
@@ -56,7 +56,13 @@ export function alpineCockpit(scene,source,loader=typeof document!=='undefined'?
    }).catch(()=>{}).finally(()=>pending--)
   }
  }
- const update=(actor,external,project,viewport=null,state=null)=>{
+ const update=(actor,external,project,viewport=null,state=null,solar=null)=>{
+  if(solar){
+   const strength=.13+.87*solar.day
+   shell.material.uniforms.cabinLight.value=strength
+   glass.material.uniforms.lightDirection.value.fromArray(solar.direction)
+   glass.material.uniforms.daylight.value=strength
+  }
   let customDisplays=false
   panel.visible=shell.visible=!external
   const lower=external||!viewport?0:portraitCabinLowering(viewport.aspect,viewport.fov)

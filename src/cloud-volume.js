@@ -2,39 +2,44 @@
 // Calibrated in sRGB to the existing island art: fixed sun, warm forward horizon, rich blue zenith.
 // Only a narrow high-cirrus strip of the existing sky artwork is used, so low cumulus is never painted on the skybox.
 // This is the same projector used in the Swiss tile material and in the optical render check.
+import {SOLAR_GLSL} from './lighting-cycle.js'
 export const GROUND_SHADOW_GLSL=`
 uniform sampler2D weatherShadowMap;uniform vec3 weatherPage;
 vec3 weatherGroundShade(vec3 ws){
- vec2 uv=(ws.xz-ws.y*vec2(1.27365,-.47804)-weatherPage.xy)/max(1.,weatherPage.z);
+ vec2 solarSlope=clamp(visualSun.xz/max(.16,visualSun.y),vec2(-4.),vec2(4.));
+ vec2 uv=(ws.xz-ws.y*solarSlope-weatherPage.xy)/max(1.,weatherPage.z);
  float edge=1.-smoothstep(.39,.49,max(abs(uv.x-.5),abs(uv.y-.5)));
  float cn=texture(weatherShadowMap,uv).r*edge*(1.-smoothstep(2400.,4250.,ws.y));
- return 1.-cn*vec3(.43,.35,.25);
+ return 1.-cn*vec3(.46,.39,.28)*sunDirect();
 }`;
 export const SKY_SUN = Object.freeze([.754,.592,-.283])
 export const SKY_COMMON = `
-const vec3 visualSun=vec3(.754,.592,-.283);
+${SOLAR_GLSL}
 vec3 visualHorizon(vec3 n){
  float f=max(0.,dot(n,visualSun));
  // A Rayleigh-like blue horizon plus a warm, directional aerosol lobe.
  // Shared by reflections and the cloud renderer; neutral opposite the sun.
  // Broad molecular scattering and a narrower forward aerosol phase.
  float aerosol=pow(f,5.)*.52+pow(f,32.)*.31;
- return mix(vec3(.593,.736,.889),vec3(.99,.903,.755),aerosol);
+ vec3 dayHorizon=mix(vec3(.593,.736,.889),vec3(.99,.903,.755),aerosol);
+ vec3 dusk=mix(vec3(.13,.19,.32),vec3(.94,.45,.19),pow(f,6.)*twilightGlow());
+ return mix(dusk,dayHorizon,skyDay())*mix(.3,1.,max(skyDay(),twilightGlow()));
 }
 vec3 visualSkyBase(vec3 n, sampler2D skyMap, float altitude){
  float y=clamp(n.y,0.,1.),a=smoothstep(1600.,10900.,altitude);
  vec3 zenith=mix(vec3(.090,.337,.665),vec3(.044,.188,.442),a);
+ zenith=mix(vec3(.018,.031,.073),zenith,skyDay());
  vec3 h=visualHorizon(n);
  float molecular=1.-exp(-3.65*y);
  float sunward=pow(max(0.,dot(n,visualSun)),6.);
  vec3 c=mix(h,zenith,molecular);
- c=mix(c,vec3(.89,.794,.65),.10*sunward*exp(-6.*y));
+ c=mix(c,vec3(.89,.794,.65),.10*sunward*exp(-6.*y)*skyDay());
  float u=.5+atan(n.x,-n.z)*.15915494;
  vec2 st=vec2(.015+u*.97,.026+(1.-y)*.176);
  float g=textureLod(skyMap,st,0.).r;
  if(u<.045||u>.955)g=mix(g,textureLod(skyMap,vec2(1.-st.x,st.y),0.).r,.5*(1.-smoothstep(0.,.045,min(u,1.-u))));
  float w=smoothstep(.098,.57,g)*.35*smoothstep(.03,.22,y)*(1.-smoothstep(.85,1.,y))*(1.-.75*a);
- return mix(c,vec3(.84,.893,.952),w);
+ return mix(c,vec3(.84,.893,.952),w*skyDay());
 }
 vec3 visualSky(vec3 n,sampler2D skyMap,float altitude){
  vec3 c=visualSkyBase(n,skyMap,altitude);
@@ -42,7 +47,11 @@ vec3 visualSky(vec3 n,sampler2D skyMap,float altitude){
  // Broad aerosol halo and narrow angular solar disk, not an oversized glow.
  float angularWidth=max(.000008,fwidth(l));
  float disk=smoothstep(.999975-angularWidth,.999975+angularWidth,l);
- return c+vec3(1.,.865,.655)*(.13*pow(l,24.)+.17*pow(l,320.)+1.12*disk);
+ float starSeed=fract(sin(dot(floor(n*850.),vec3(79.17,137.39,271.13)))*43758.5453);
+ float stars=smoothstep(.9987,1.,starSeed)*smoothstep(.06,.35,n.y)*(1.-skyDay())*(1.-twilightGlow());
+ float moonDot=dot(n,-visualSun);
+ float moon=smoothstep(.99996-max(.000004,fwidth(moonDot)),.99996+max(.000004,fwidth(moonDot)),moonDot)*(1.-skyDay());
+ return c+vec3(.58,.68,.90)*moon+vec3(.48,.60,.86)*stars+vec3(1.,.865,.655)*(.13*pow(l,24.)+.17*pow(l,320.)+1.12*disk)*sunDirect();
 }
 `
 
@@ -131,6 +140,7 @@ uniform sampler3D volume;
 uniform vec4 cloud;
 uniform vec4 style; // variant, visibility, sampling budget, perpendicular shape factor
 uniform vec3 depthCodec; // near, far, encoding: 0=island, 1=perspective, 2=logarithmic
+${SOLAR_GLSL}
 
 out vec4 result;
 void main(){
@@ -142,7 +152,7 @@ void main(){
  vec3 lo=min(a,b),hi=max(a,b);
  float t=max(max(lo.x,lo.y),max(lo.z,0.)),end=min(hi.x,min(hi.y,hi.z));
  if(end<=t)discard;
- float mu=clamp(dot(n,vec3(.754,.592,-.283)),-1.,1.);
+ float mu=clamp(dot(n,visualSun),-1.,1.);
  float forwardScatter=pow(max(0.,mu),8.);
  float backScatter=pow(max(0.,-mu),3.);
  // Low amplitude static interleaving avoids a noisy screen-door appearance.
@@ -180,11 +190,15 @@ void main(){
  float up=ambient/alpha,lit=sun/alpha,dense=powder/alpha;
  vec3 c=mix(vec3(.282,.357,.465),vec3(.598,.688,.803),up);
  c+=vec3(.127,.141,.157)*dense;
- c+=vec3(.565,.516,.424)*lit*(.91+.37*forwardScatter+.09*backScatter);
+ float orientation=clamp(dot(visualSun,vec3(.754,.592,-.283)),0.,1.);
+ lit=mix(up*.74,lit,orientation*orientation);
+ c+=vec3(.565,.516,.424)*lit*(.91+.37*forwardScatter+.09*backScatter)*sunDirect();
  c+=vec3(.10,.075,.04)*forwardScatter*(1.-dense);
  float m=max(0.,mu);
  vec3 horizon=mix(vec3(.593,.736,.889),vec3(.99,.903,.755),pow(m,5.)*.52+pow(m,32.)*.31);
  c=mix(c,horizon,1.-exp(-.000030*z));
+ c*=mix(vec3(.18,.23,.36),vec3(1.),skyDay());
+ c+=vec3(.23,.08,.025)*twilightGlow()*forwardScatter;
  // Roll off highlights softly; preserve texture in the sunlit tops.
  c=c/(1.+max(vec3(0.),c-.88)*.55);
  result=vec4(clamp(c,0.,1.),smoothstep(.0,.99,alpha)*style.y);
@@ -237,17 +251,19 @@ export function sampleFootprint(map,x,z,shape){
 export function makeSwissShadowPage(){
  const {maps}=getCloudBake(),{cell,windX,windZ}=SwissCloudGrid,size=512,texel=100,span=size*texel,half=span/2,jump=span/4;
  const data=new Uint8Array(size*size),out={data,size,span,x:0,z:0,revision:0};
- let lastX=NaN,lastZ=NaN;
- return (p,time=0)=>{
+ let lastX=NaN,lastZ=NaN,lastSX=NaN,lastSZ=NaN;
+ return (p,time=0,direction=null)=>{
+  const sxRatio=direction?Math.round(Math.max(-4,Math.min(4,direction[0]/Math.max(.16,direction[1])))*6)/6:SX
+  const szRatio=direction?Math.round(Math.max(-4,Math.min(4,direction[2]/Math.max(.16,direction[1])))*6)/6:SZ
   const wx=time*windX,wz=time*windZ,cx=Math.round((p.x-wx)/jump)*jump,cz=Math.round((p.z-wz)/jump)*jump;
   out.x=cx-half+wx;out.z=cz-half+wz;
-  if(lastX===cx&&lastZ===cz)return out;
-  lastX=cx;lastZ=cz;data.fill(0);
-  const left=cx-half,top=cz-half,margin=14000;
+  if(lastX===cx&&lastZ===cz&&lastSX===sxRatio&&lastSZ===szRatio)return out;
+  lastX=cx;lastZ=cz;lastSX=sxRatio;lastSZ=szRatio;data.fill(0);
+  const left=cx-half,top=cz-half,margin=direction?24000:14000;
   for(let gz=Math.floor((top-margin)/cell);gz<=Math.floor((top+span+margin)/cell);gz++)
   for(let gx=Math.floor((left-margin)/cell);gx<=Math.floor((left+span+margin)/cell);gx++){
    const b=swissBank(gx,gz);if(!b)continue;
-   const sx=b.x-b.pos.y*SX,sz=b.z-b.pos.y*SZ,k=b.w/NX,extent=68*k;
+   const sx=b.x-b.pos.y*sxRatio,sz=b.z-b.pos.y*szRatio,k=b.w/NX,extent=68*k;
    for(let z=Math.max(0,Math.floor((sz-extent-top)/texel));z<Math.min(size,Math.ceil((sz+extent-top)/texel));z++)
    for(let x=Math.max(0,Math.floor((sx-extent-left)/texel));x<Math.min(size,Math.ceil((sx+extent-left)/texel));x++){
     const d=sampleFootprint(maps[b.kind],(left+(x+.5)*texel-sx)/k,(top+(z+.5)*texel-sz)/k,b.shape),i=x+z*size;

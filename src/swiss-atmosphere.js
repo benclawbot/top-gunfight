@@ -1,5 +1,6 @@
 // Renderer adapter only. Coordinates, camera matrices, time and quality in; no aircraft or gameplay state.
 import * as THREE from 'three'
+import {solarTime,solarUniforms,updateSolarUniforms} from './lighting-cycle.js'
 import {makeLemanWater, LEMAN_WATER_GLSL} from './leman-water.js'
 import {SKY_COMMON, GROUND_SHADOW_GLSL, SKY_SUN, getCloudBake, cloudVS, cloudFS, projectCloud, makeSwissWeatherField, makeSwissShadowPage, SwissCloudGrid, NX,NY,NZ,VARIANTS} from './cloud-volume.js'
 
@@ -9,9 +10,10 @@ export function createSwissAtmosphere(scene,renderer,skyUrl='sky.png'){
   const panorama=new THREE.TextureLoader().load(skyUrl)
   panorama.flipY=false;panorama.colorSpace=THREE.NoColorSpace;panorama.generateMipmaps=false
   panorama.minFilter=THREE.LinearFilter
+  const solar=solarUniforms()
   const skyMaterial=new THREE.ShaderMaterial({
     side:THREE.BackSide,depthWrite:false,depthTest:false,fog:false,toneMapped:false,
-    uniforms:{skyMap:{value:panorama},eyeHeight:{value:0}},
+    uniforms:{...solar,skyMap:{value:panorama},eyeHeight:{value:0}},
     vertexShader:`varying vec3 skyRay;void main(){skyRay=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`varying vec3 skyRay;uniform sampler2D skyMap;uniform float eyeHeight;
       ${SKY_COMMON}
@@ -33,8 +35,10 @@ export function createSwissAtmosphere(scene,renderer,skyUrl='sky.png'){
   const origin={value:new THREE.Vector3()},shadowMap={value:null},wrapped=new WeakSet()
   const lake=makeLemanWater()
   lake.uniforms.lemanSky={value:panorama}
-  function shadeModel(root){
+  function shadeModel(root,terrain=true){
     root?.traverse?.(obj=>{
+      if(obj.isMesh)obj.receiveShadow=true
+      if(terrain&&obj.isMesh)obj.castShadow=true
       const mats=Array.isArray(obj.material)?obj.material:[obj.material]
       for(const m of mats){
         if(!m||wrapped.has(m)||m.isShaderMaterial||m.isRawShaderMaterial)continue
@@ -44,21 +48,30 @@ export function createSwissAtmosphere(scene,renderer,skyUrl='sky.png'){
           prev.call(this,shader,renderer)
           if(!shader.vertexShader.includes('#include <project_vertex>')||!shader.fragmentShader.includes('#include <opaque_fragment>'))return
           shader.uniforms.weatherShadowMap=shadowMap;shader.uniforms.weatherPage=origin;
-          Object.assign(shader.uniforms,lake.uniforms);
+          Object.assign(shader.uniforms,solar);
+          if(terrain)Object.assign(shader.uniforms,lake.uniforms);
           shader.vertexShader='varying vec3 cloudGroundWS;\n'+shader.vertexShader.replace('#include <project_vertex>',
-            '#include <project_vertex>\n cloudGroundWS=(modelMatrix*vec4(transformed,1.)).xyz;')
-          shader.fragmentShader='varying vec3 cloudGroundWS;\n'+GROUND_SHADOW_GLSL+'\n'+SKY_COMMON+LEMAN_WATER_GLSL+'\n'+shader.fragmentShader.replace('#include <opaque_fragment>',
-            'outgoingLight=lemanWaterColor(outgoingLight,cloudGroundWS,cameraPosition);\noutgoingLight*=weatherGroundShade(cloudGroundWS);\n#include <opaque_fragment>')
+            '#include <project_vertex>\n cloudGroundWS=cameraPosition+mvPosition.xyz*mat3(viewMatrix);')
+          shader.fragmentShader='varying vec3 cloudGroundWS;\n'+SKY_COMMON+'\n'+GROUND_SHADOW_GLSL+(terrain?LEMAN_WATER_GLSL:'')+'\n'+shader.fragmentShader.replace('#include <opaque_fragment>',
+            (terrain?'outgoingLight=lemanWaterColor(outgoingLight,cloudGroundWS,cameraPosition);\n':'')+'outgoingLight*=weatherGroundShade(cloudGroundWS);\n#include <opaque_fragment>')
+          if(terrain)shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+            float photoLuma=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
+            diffuseColor.rgb=mix(diffuseColor.rgb,vec3(photoLuma),.10)*.90;
+            roughnessFactor=max(roughnessFactor,.92);`)
+          else shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+            #ifdef SWISS_FACADE
+              totalEmissiveRadiance+=vec3(.95,.51,.19)*facadeGlass*step(.83,pane)*(.42+.14*seed)*(1.-skyDay());
+            #endif`)
         }
         // Keep overlay material's own shader key, never alias with unmodified material.
-        m.customProgramCacheKey=()=>baseKey+'|visualCloudFootprintV22Leman';m.needsUpdate=true
+        m.customProgramCacheKey=()=>baseKey+'|solar51'+(terrain?'terrain':'structure');m.needsUpdate=true
       }
     })
   }
   function addSlot(){
     const material=new THREE.RawShaderMaterial({
       glslVersion:THREE.GLSL3,vertexShader:cloudVS,fragmentShader:cloudFS,uniforms:{
-        rect:{value:new THREE.Vector4()},toWorld:{value:basis},lens:{value:lens},
+        ...solar,rect:{value:new THREE.Vector4()},toWorld:{value:basis},lens:{value:lens},
         cloud:{value:new THREE.Vector4()},style:{value:new THREE.Vector4()},volume:{value:texture},depthCodec:{value:codec},
       },transparent:true,depthWrite:false,depthTest:true,toneMapped:false,blending:THREE.NormalBlending,
     })
@@ -69,9 +82,11 @@ export function createSwissAtmosphere(scene,renderer,skyUrl='sky.png'){
     shadeModel,
     sunDirection:new THREE.Vector3(...SKY_SUN).normalize(),
     update(camera,time=0,quality=1){
+      const sunlight=solarTime(time)
+      updateSolarUniforms(solar,sunlight)
       const m=camera.matrixWorld.elements,p=camera.projectionMatrix.elements;let count=0;draw.length=0
       lake.uniforms.lemanTime.value=time
-      const page=shadowPage(camera.position,time)
+      const page=shadowPage(camera.position,time,sunlight.direction)
       if(!shadeTex){shadeTex=new THREE.DataTexture(page.data,page.size,page.size,THREE.RedFormat);
         shadeTex.minFilter=shadeTex.magFilter=THREE.LinearFilter;shadeTex.generateMipmaps=false;shadowMap.value=shadeTex}
       if(shadowRevision!==page.revision){shadeTex.needsUpdate=true;shadowRevision=page.revision}

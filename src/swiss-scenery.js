@@ -45,9 +45,9 @@ const common=`
 const buildings=(scanned,palette)=>`
  vec3 dpdx=dFdx(worldPoint),dpdy=dFdy(worldPoint);
  vec3 face=normalize(cross(dpdx,dpdy));
- vec3 light=normalize(vec3(.754,.592,-.283));
+
  float footprint=max(length(dpdx),length(dpdy));
- float sun=max(0.,dot(face,light));
+
  float roof=smoothstep(.38,.66,face.y);
  float y=worldPoint.y+dot(worldPoint.xz,worldPoint.xz)/12736000.;
  vec2 ground=worldPoint.xz;
@@ -56,20 +56,20 @@ const buildings=(scanned,palette)=>`
  float seed=weather(ground*.026);
  float age=weather(uv*vec2(.45,.23));
  float closeUp=1.-smoothstep(.12,1.1,footprint);
- float detail=1.-smoothstep(1.,7.,footprint);
- vec3 stucco=mix(vec3(.26,.245,.213),vec3(.66,.615,.52),seed);
+ float detail=1.-smoothstep(.65,3.25,footprint);
+ vec3 stucco=mix(vec3(.25,.235,.215),vec3(.58,.55,.49),seed);
  ${scanned?'stucco*=scanDetail(uv/2.3,2.,scanWeight(footprint,.18,1.15));':''}
  ${palette?'stucco=scanFacadePalette(stucco,uv,ground,footprint,roof);':''}
  float timber=smoothstep(.69,.89,seed);
- stucco=mix(stucco,vec3(.214,.119,.069),timber);
+ stucco=mix(stucco,vec3(.21,.155,.112),timber);
  stucco*=1.+closeUp*(.23*(age-.5)-timber*.16*band(fract(y*4.)-.5,.04,.035));
- vec2 repeatUV=uv/vec2(3.45,3.12);
+ vec2 repeatUV=uv/mix(vec2(3.15,2.85),vec2(4.6,3.65),seed);
  vec2 f=fract(repeatUV)-.5;
  float pane=randCell(floor(repeatUV));
  float aa=clamp(.24*footprint,.012,.24);
  float frame=band(f.x,.287,aa)*band(f.y,.325,aa);
  float window=band(f.x,.245,aa)*band(f.y,.261,aa);
- vec3 glass=mix(vec3(.017,.036,.053),vec3(.18,.246,.307),pane*pane);
+ vec3 glass=mix(vec3(.028,.043,.054),vec3(.15,.18,.195),pane*pane);
  glass=mix(glass,stucco*.65,step(.77,pane)*smoothstep(.06,.09,f.y+pane-.84));
  glass*=.7+.3*smoothstep(-.27,.12,-f.y);
  vec3 wall=mix(stucco,vec3(.125,.11,.1),frame);
@@ -78,7 +78,7 @@ const buildings=(scanned,palette)=>`
  wall=mix(wall,vec3(.034,.082,.071),shutters*closeUp*smoothstep(.38,.55,seed));
  wall*=1.-.3*band(f.y+.31,.025,aa);
  wall=mix(stucco*.75,wall,detail);
- vec3 shingles=mix(vec3(.074,.085,.109),vec3(.32,.096,.046),smoothstep(.32,.72,seed));
+ vec3 shingles=mix(vec3(.095,.102,.108),vec3(.255,.128,.081),smoothstep(.32,.72,seed));
  if(face.y>.982)shingles=mix(vec3(.092,.115,.13),vec3(.31,.295,.265),.5+.5*sin(y*2.));
  shingles*=mix(vec3(.78,.81,.88),vec3(1.14,1.06,.94),weather(ground*.16));
  vec2 tile=ground*vec2(2.8,4.);
@@ -93,7 +93,7 @@ const buildings=(scanned,palette)=>`
  `:''}
 
  vec3 facade=mix(wall,shingles,roof);
- facade*=vec3(.36,.418,.51)+sun*vec3(.96,.82,.65);
+ float facadeGlass=(1.-roof)*window*detail;
  diffuseColor.rgb=facade;
 `
 const trees=`
@@ -107,7 +107,7 @@ const trees=`
  vec3 n=normalize(cross(dFdx(worldPoint),dFdy(worldPoint)));
  float sun=max(dot(n,normalize(vec3(.754,.592,-.283))),0.);
  leaf+=vec3(.038,.049,.008)*max(n.y,0.)*noise;
- diffuseColor.rgb=leaf*(vec3(.57,.67,.76)+vec3(1.04,.99,.79)*sun);
+ diffuseColor.rgb=leaf;
 `
 
 export function dressScenery(tiles,forest,scanned,{baselineFoliage=false}={}){
@@ -120,7 +120,7 @@ export function dressScenery(tiles,forest,scanned,{baselineFoliage=false}={}){
    if(!node.isMesh)return
    function surface(source){
     if(materials.has(source))return materials.get(source)
-    const m=new THREE.MeshBasicMaterial({side:source.side,fog:true})
+    const m=forest?new THREE.MeshLambertMaterial({side:source.side,fog:true}):new THREE.MeshStandardMaterial({side:source.side,fog:true,roughness:.86,flatShading:true})
     m.customProgramCacheKey=()=>forest?(newFoliage?'trees-cc0-v33':'trees-distance-v28'):buildingPalette?'facades-cc0-variety-v34':scanned?'facades-scanned-candidate':'facades-distance-v28'
     m.onBeforeCompile=shader=>{
      shader.vertexShader='varying vec3 worldPoint;\n'+shader.vertexShader.replace(
@@ -143,12 +143,14 @@ export function dressScenery(tiles,forest,scanned,{baselineFoliage=false}={}){
      }
      if(!forest&&scanned) Object.assign(shader.uniforms,scanned.uniforms)
      if(buildingPalette) Object.assign(shader.uniforms,buildingPalette.uniforms)
-     shader.fragmentShader=common+(newFoliage?FOLIAGE_GLSL:'')+(!forest&&scanned?SCANNED_GLSL:'')+(buildingPalette?BUILDING_PALETTE_GLSL:'')+shader.fragmentShader.replace('#include <color_fragment>',forest?(newFoliage?'diffuseColor.rgb=foliageColor(worldPoint,foliageNormal);':trees):buildings(!!scanned,!!buildingPalette)).replace('#include <dithering_fragment>',sceneryDistanceGLSL(forest)+'\n#include <dithering_fragment>')
+     shader.fragmentShader=(forest?'':'#define SWISS_FACADE\n')+common+(newFoliage?FOLIAGE_GLSL:'')+(!forest&&scanned?SCANNED_GLSL:'')+(buildingPalette?BUILDING_PALETTE_GLSL:'')+shader.fragmentShader.replace('#include <color_fragment>',forest?(newFoliage?'diffuseColor.rgb=foliageColor(worldPoint,foliageNormal);':trees):buildings(!!scanned,!!buildingPalette)).replace('#include <dithering_fragment>',sceneryDistanceGLSL(forest)+'\n#include <dithering_fragment>')
+     if(!forest)shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,.28,facadeGlass);')
     }
     materials.set(source,m)
     return m
    }
    node.material=Array.isArray(node.material)?node.material.map(surface):surface(node.material)
+   node.castShadow=node.receiveShadow=true
   })
  }})
 }

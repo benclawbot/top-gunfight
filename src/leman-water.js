@@ -90,13 +90,14 @@ vec3 lemanWaterColor(vec3 base,vec3 ws,vec3 eye){
   float facing=clamp(dot(N,V),0.,1.);
   float fresnel=.021+.78*pow(1.-facing,5.);
   vec3 sky=visualSkyBase(R,lemanSky,ws.y);
-  vec3 reflected=mix(vec3(.045,.103,.132),sky*sky,smoothstep(-.06,.14,dot(R,up)));
+  vec3 reflected=mix(vec3(.045,.103,.132)*mix(.10,1.,skyDay()),sky*sky,smoothstep(-.06,.14,dot(R,up)));
   float shallow=1.-smoothstep(.52,.995,textureLod(lemanMask,uv,3.2).r);
   vec3 body=mix(vec3(.006,.059,.088),vec3(.028,.22,.205),shallow);
-  body*=1.+.25*gust.y+.7*s.x;
+  body*= (1.+.25*gust.y+.7*s.x)*mix(.065,1.,skyDay());
+  body=mix(body,vec3(dot(body,vec3(.22,.65,.13))),.13);
   float sun=clamp(dot(R,normalize(visualSun)),0.,1.);
   float sparkle=pow(sun,950.)*3.8+pow(sun,90.)*.19;
-  vec3 water=mix(body,reflected,fresnel)+vec3(1.,.91,.73)*sparkle;
+  vec3 water=mix(body,reflected,fresnel)+vec3(1.,.91,.73)*sparkle*sunDirect();
   return mix(base,water,cover);
 }
 `

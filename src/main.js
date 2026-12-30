@@ -409,7 +409,7 @@ function loop(t){
    // No clock/input bypass while visual scenery is still assembling.
    draw()
    const sample=swiss.preparationStatus(t)
-   const gate=sceneryGate.update(t,{...sample,covered:sample.covered&&(!s.runway||s.runwayReady)})
+   const gate=sceneryGate.update(t,{...sample,covered:sample.covered&&sample.localGround&&(!s.runway||s.runwayReady)})
    const stage=s.runway&&!s.runwayReady?'Locating runway surface…':!sample.covered||!sample.terrainSettled?'Preparing terrain and aerial imagery…':
      !sample.detailsSettled?'Preparing visible buildings and vegetation…':
      !sample.cockpitSettled?'Preparing cockpit artwork…':!sample.photosSettled?'Finishing nearby photography…':'Preparing the final graphics frame…'

@@ -1,3 +1,4 @@
+import {solarClock,solarTime} from './lighting-cycle.js'
 import {makeFlightReadout} from './flight-readout.js'
 import {swissAltitude} from './switzerland.js'
 import {FREE,CONTINUOUS,SWISS_FREE,V,Q,vec,pi,clamp,sat,rad,forward,local} from './sim.js'
@@ -22,9 +23,10 @@ export function instruments(canvas){
  let Y=sight.y,X=sight.x,lim=(v)=>v.d>0&&v.x>=0&&v.x<w&&v.y>=0&&v.y<h
  let speed=Math.round(a.speed*1.944),alt=Math.round((s.cfg.switzerland?swissAltitude(a.p):a.p.y)*3.28084),head=forward(a.q),heading=(Math.atan2(head.x,-head.z)/rad+(s.cfg.switzerland?540:360))%360,bank=Math.atan2(vec(1,0,0).applyQuaternion(a.q).y,vec(0,1,0).applyQuaternion(a.q).y)
  if(haze>.01){c.fillStyle='rgba(232,244,249,'+haze*.91+')';c.fillRect(0,0,w,h)}
- let sun=pt(cam.clone().addScaledVector(vec(.754,.592,-.283),1e4))
+ const sunlight=solarTime(s.time)
+ let sun=pt(cam.clone().addScaledVector(vec(...sunlight.direction),1e4))
  if(sun.d>0&&Math.abs(sun.x-mid)<w){
- c.save();c.globalAlpha=.22;fireGlow(sun.x,sun.y,w*.45);c.restore()}
+ c.save();c.globalAlpha=.22*sunlight.direct;fireGlow(sun.x,sun.y,w*.45);c.restore()}
  for(let m of s.shots)if(m.rocket||m.tracer){
  let p=pt(m.p),v=pt(m.p.clone().addScaledVector(m.v,m.rocket?-.028:-.012))
  if(lim(p)&&v.d>0){
@@ -144,7 +146,7 @@ export function instruments(canvas){
  const split=!compact&&external
  if(ledger.hidden!==split)ledger.hidden=split
  display({speed,alt,power:Math.round(a.power*100),heading:Math.round(heading)%360,load:a.g,
-  session:compact?value:caption+'    '+value,perf:pr.fps?fps+' FPS · '+view.renderer:'',zoom:g.zoom,
+  session:compact?value:caption+'    '+value+'  ·  '+solarClock(s.time),perf:pr.fps?fps+' FPS · '+view.renderer:'',zoom:g.zoom,
   state:['G '+a.rounds,...(s.cfg.rules?[]:['M '+a.msl,'F '+a.flares,weapon]),...(a.bombs?['B '+a.bombs]:[]),
    ...(compact?[]:['FUEL '+Math.ceil(a.fuel)+'%'])].join(' · ')})
  if(!compact&&external){

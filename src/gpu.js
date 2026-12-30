@@ -1,6 +1,7 @@
 import {WAKE_SAMPLES} from './sim.js'
 import {makeWeather,skyPass,canopyRainPass} from './weather.js'
 import {SKY_COMMON} from './cloud-volume.js'
+import {solarTime,SOLAR_GLSL} from './lighting-cycle.js'
 import {postfx} from './post.js'
 // WebGL 2 pipeline sharing the same triangle lists and scene graph as the CPU path.
 const vs=`#version 300 es
@@ -51,7 +52,8 @@ uniform vec3 sunlight;
 uniform mat3 toWorld;
 uniform vec3 eye;
 out vec4 result;
-const vec3 sun=vec3(.754,.592,-.283),sea=vec3(.019,.151,.363);
+const vec3 sea=vec3(.019,.151,.363);
+${SOLAR_GLSL}
 float sat(float t){return clamp(t,0.,1.);}
 float jetLight(vec3 p){
  vec3 uv=(lightProj*vec4(p,1.)).xyz*.5+.5;
@@ -64,13 +66,14 @@ float cityLight(vec3 p,float bias){
  vec2 uv=.5+(p.xz-(p.y-9.)*vec2(1.27365,-.47804)-vec2(-340.,1040.))/vec2(1024.,3072.);
  if(any(greaterThan(abs(uv-.5),vec2(.499)))||p.y>104.)return 1.;
  float depth=1.-(p.y+bias)/128.;
- return texture(cityDepth,vec3(uv,depth));
+ return mix(1.,texture(cityDepth,vec3(uv,depth)),pow(max(0.,dot(solarEnabled>.5?solarDirection:vec3(.754,.592,-.283),vec3(.754,.592,-.283))),8.)*(solarEnabled>.5?solarDirect:1.));
 }
 float shade(vec3 p){
  vec2 uv=.5+(p.xz-p.y*vec2(1.27365,-.47804))/40000.;
- return textureLod(skyShade,uv,1.3).r*(1.-smoothstep(.46,.5,max(abs(uv.x-.5),abs(uv.y-.5))))*(1.-smoothstep(1850.,3050.,p.y));
+ return (solarEnabled>.5?solarDirect:1.)*textureLod(skyShade,uv,1.3).r*(1.-smoothstep(.46,.5,max(abs(uv.x-.5),abs(uv.y-.5))))*(1.-smoothstep(1850.,3050.,p.y));
 }
-${SKY_COMMON}
+${SKY_COMMON.replace(SOLAR_GLSL,'')}
+#define sun visualSun
 vec3 skyColor(vec3 n){return visualSkyBase(n,skyTex,height);}
 vec3 horizon(vec3 n){return visualHorizon(n);}
 vec3 mist(vec3 surface,vec3 n,float d){
@@ -343,6 +346,10 @@ void main(){
    }
    c=mist(c,view,length(ray));
  }
+ if(mode>=0&&mode!=7&&mode!=8&&mode!=9){
+  vec3 night=(mode==1||mode==2||mode==11||mode==12)?vec3(.32,.38,.50):vec3(.16,.22,.35);
+  c*=mix(night,vec3(1.),skyDay());
+ }else if(mode==-1&&n.y<0.)c*=mix(vec3(.16,.22,.35),vec3(1.),skyDay());
  result=vec4(c,a);
 }`
 export function pipeline(gl,mem,textures,world,land,cliffMaps=null,seaSpectrum=null){
@@ -361,7 +368,7 @@ export function pipeline(gl,mem,textures,world,land,cliffMaps=null,seaSpectrum=n
  const rot=new Float32Array(9)
  gl.useProgram(pr)
  const U={}
- for(let key of 'skin grass rock noiseMap mirrorView matrix lens mode lighting clock height sunlight skyShade skyTex toWorld eye cityDepth jetDepth lightProj cliff cliffNormal cliffReady spectrumReady oceanSpectral'.split(' '))U[key]=gl.getUniformLocation(pr,key)
+ for(let key of 'skin grass rock noiseMap mirrorView matrix lens mode lighting clock height sunlight skyShade skyTex toWorld eye cityDepth jetDepth lightProj cliff cliffNormal cliffReady spectrumReady oceanSpectral solarEnabled solarDirection solarDay solarTwilight solarDirect'.split(' '))U[key]=gl.getUniformLocation(pr,key)
  const G=gl.TEXTURE_2D,bind=t=>gl.bindTexture(G,t)
  const aniso=gl.getExtension('EXT_texture_filter_anisotropic')
  const maxAniso=aniso?Math.min(8,gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)):1
@@ -523,7 +530,7 @@ export function pipeline(gl,mem,textures,world,land,cliffMaps=null,seaSpectrum=n
  gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,2,gl.FLOAT,false,24,12)
  gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,4,gl.UNSIGNED_BYTE,true,24,20)
  const trailData=new Float32Array(4*WAKE_SAMPLES*18),trailPaint=new Uint32Array(trailData.buffer)
- let trans=false
+ let trans=false,solar=solarTime(0)
  return {
  start(w,h,f,time,alt,reflect=false){
   gl.activeTexture(gl.TEXTURE4);bind(reflect?tex[0]:rear);gl.activeTexture(gl.TEXTURE0)
@@ -542,7 +549,9 @@ export function pipeline(gl,mem,textures,world,land,cliffMaps=null,seaSpectrum=n
   gl.uniform2f(U.lens,2*f/w,2*f/h)
   gl.uniformMatrix4fv(U.matrix,false,world)
   gl.uniform1i(U.mode,-1);gl.uniform1f(U.clock,time);gl.uniform1f(U.height,alt)
-  let dot=i=>world[i]*.754+world[i+1]*.592-world[i+2]*.283
+  solar=solarTime(time)
+  gl.uniform1f(U.solarEnabled,1);gl.uniform3fv(U.solarDirection,solar.direction);gl.uniform1f(U.solarDay,solar.day);gl.uniform1f(U.solarTwilight,solar.twilight);gl.uniform1f(U.solarDirect,solar.direct)
+  let dot=i=>world[i]*solar.direction[0]+world[i+1]*solar.direction[1]+world[i+2]*solar.direction[2]
   gl.uniform3f(U.sunlight,dot(0),dot(4),dot(8))
   bind(tex[0]);gl.bindVertexArray(vaoSky);gl.drawArrays(gl.TRIANGLES,0,3)
   gl.enable(gl.DEPTH_TEST)
@@ -567,7 +576,7 @@ export function pipeline(gl,mem,textures,world,land,cliffMaps=null,seaSpectrum=n
  clouds(camera,fx,fy,detail){
   gl.enable(gl.BLEND);gl.depthMask(false);trans=true
   gl.bindVertexArray(vaoSky)
-  sky(camera,fx,fy,detail)
+  sky(camera,fx,fy,detail,solar)
   gl.useProgram(pr)
  },
  canopyRain(time,w,h,speed,intensity){

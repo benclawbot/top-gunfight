@@ -11,6 +11,7 @@ import { dressScenery } from './swiss-scenery.js'
 import { alpineCockpit } from './alpine-cockpit.js'
 import { createSwissAtmosphere } from './swiss-atmosphere.js'
 import { skyProbe } from './lighting.js'
+import {createSwissLightRig,solarTime} from './lighting-cycle.js'
 import * as THREE from 'three'
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js'
 import { TilesRenderer } from '3d-tiles-renderer/three'
@@ -18,7 +19,7 @@ import {
   GLTFExtensionsPlugin, ImageOverlayPlugin, QuantizedMeshPlugin,
   ReorientationPlugin, UnloadTilesPlugin, XYZTilesOverlay,
 } from '3d-tiles-renderer/three/plugins'
-import { SWISS_AIRFIELDS, SWISS_ORIGIN, swissLocal } from './switzerland.js'
+import { SWISS_AIRFIELDS, SWISS_ORIGIN, swissLocal, swissAltitude } from './switzerland.js'
 import { forward, qrot, rad, vec, clamp, sat, SWISS_FREE } from './sim.js'
 
 const TERRAIN_URL = 'https://3d.geo.admin.ch/ch.swisstopo.terrain.3d/v1/'
@@ -142,16 +143,10 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
 
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(0x3288cf)
-  scene.fog = new THREE.FogExp2(0xafcae4, .000042)
-  scene.environment = skyProbe()
+  scene.fog = new THREE.FogExp2(0xafcae4, .000027)
+  scene.environment = skyProbe(false,true)
   const atmosphere = createSwissAtmosphere(scene,renderer)
-  scene.add(new THREE.HemisphereLight(0xe1eeff, 0x576e8f, 1.02))
-  const sun = new THREE.DirectionalLight(0xffe5c1, 3.1)
-  sun.position.copy(atmosphere.sunDirection).multiplyScalar(60000)
-  scene.add(sun)
-  const fill = new THREE.DirectionalLight(0xa1caff, .42)
-  fill.position.set(37000, 10000, -28000)
-  scene.add(fill)
+  const lightRig=createSwissLightRig(scene,renderer,device==='mobile')
   const updatePanel = alpineCockpit(scene,sourceView)
 
   const camera = new THREE.PerspectiveCamera(82, 1, .08, 250000)
@@ -206,6 +201,7 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
     // Existing decorative geometry only: empty model containers must not be treated as drawable LODs.
     if(url===BUILDINGS_URL)installStructuralScenery(tiles)
     dressScenery(tiles,url===VEGETATION_URL,scanned)
+    tiles.addEventListener('load-model',event=>atmosphere.shadeModel(event.scene,false))
     streaming.bindTiles(tiles,url===VEGETATION_URL?'vegetation':'building',url===VEGETATION_URL?1250:240)
     addReorientation(tiles)
     scene.add(tiles.group)
@@ -315,12 +311,14 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
     // Select a stable mesh budget independent of the drawing buffer and DPR.
     const meshHeight=Math.min(height,mobile?410:540)
     // Limit the runway working set before the fine mesh exhausts the cache.
-    terrain.errorTarget=state.runway&&actor.p.y-state.recovery.y<500?(mobile?8:6):mobile?3.8:2.7
+    const surfaceEstimate=estimateGround(actor.p.x,actor.p.z)
+    const nearEstimate=actor.p.y-surfaceEstimate<1500
+    terrain.errorTarget=state.preparing||nearEstimate?(mobile?8:6):mobile?3.8:2.7
     terrain.setCamera(camera)
     terrain.setResolution(camera,meshHeight*camera.aspect,meshHeight)
-    if(state.runway&&(state.preparing||state.time<8)){
+    if(state.preparing||nearEstimate){
       surfaceCamera.position.copy(actor.p)
-      surfaceCamera.position.y+=900
+      surfaceCamera.position.y=Math.min(actor.p.y+650,Math.max(surfaceEstimate+900,actor.p.y-1300))
       surfaceCamera.updateMatrixWorld(true)
       terrain.setCamera(surfaceCamera)
       terrain.setResolution(surfaceCamera,384,384)
@@ -340,7 +338,7 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
     setTilesCamera(buildings)
     sceneryCamera.far=2850
     sceneryCamera.updateProjectionMatrix()
-    if(!state.runway||state.runwayReady)setTilesCamera(vegetation)
+    if(!state.preparing||localGround)setTilesCamera(vegetation)
     // Noncombat Swiss-free presentation only, independent of all flight state.
     bakedVisual.update(camera,prefs.mode===SWISS_FREE,{buildings:buildings?.visibleTiles?.size||0,vegetation:vegetation?.visibleTiles?.size||0})
     if(sceneryDebug&&performance.now()>=nextSceneryStatus){nextSceneryStatus=performance.now()+850;updateStatus()}
@@ -358,9 +356,11 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
         state.runwayReady = true
       }
     }
+    const solar=solarTime(state.time||0)
+    lightRig.update(solar,actor,agl,prefs.quality)
     atmosphere.update(camera,state.time || 0,quality)
     const view = {
-      project, cam: cameraPosition, rot: rotation, external, usesPanelAtlas:!external, cockpit: updatePanel(actor,external,project,camera,state),
+      project, cam: cameraPosition, rot: rotation, external, usesPanelAtlas:!external, cockpit: updatePanel(actor,external,project,camera,state,solar),
       haze: sat((cameraPosition.y - 9000) / 50000), front: forward(rotation), ground,
       renderer: 'swisstopo', scene, camera, sharedRenderer: renderer,
     }
@@ -405,12 +405,14 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
         if(terrain.visibleTiles.size){
           point.set(activeActor.p.x,40000,activeActor.p.z)
           raycaster.set(point,down)
-          localGround=raycaster.intersectObject(terrain.group,true).length>0
+          const surface=raycaster.intersectObject(terrain.group,true)[0]
+          localGround=!!surface&&swissAltitude(surface.point)>-100
           for(const [x,y] of [[-.72,-.82],[0,-.82],[.72,-.82],[-.45,-.44],[.45,-.44],[0,-.16]]){
             visualNDC.set(x,y);visualRay.setFromCamera(visualNDC,camera)
             if(visualRay.ray.direction.y>=-.07)continue
             tested++
-            if(visualRay.intersectObject(terrain.group,true).length)hits++
+            const sample=visualRay.intersectObject(terrain.group,true)[0]
+            if(sample&&swissAltitude(sample.point)>-100)hits++
           }
         }
         coverage={tested,hits,covered:!!terrain.visibleTiles.size&&hits===tested}
@@ -432,6 +434,6 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
     },
     get terrainReady() { return terrainModels > 0 },
     get terrainFailed() { return terrainFailed },
-    dispose() { streaming.setActive(false); updatePanel.dispose(); atmosphere.dispose(); photos.dispose(); bakedVisual?.dispose(); scanned?.dispose(); terrain.dispose(); buildings?.dispose(); vegetation?.dispose(); draco.dispose(); if (!sharedRenderer) renderer.dispose(); status.remove(); if (previewHost || borrowsSourceCanvas) deactivate(); else canvas.remove() },
+    dispose() { streaming.setActive(false); updatePanel.dispose(); atmosphere.dispose(); lightRig.dispose(); scene.environment.dispose(); photos.dispose(); bakedVisual?.dispose(); scanned?.dispose(); terrain.dispose(); buildings?.dispose(); vegetation?.dispose(); draco.dispose(); if (!sharedRenderer) renderer.dispose(); status.remove(); if (previewHost || borrowsSourceCanvas) deactivate(); else canvas.remove() },
   }
 }
