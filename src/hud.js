@@ -40,7 +40,7 @@ export function instruments(canvas){
  }}
  for(let e of s.effects)if(e.kind==='flare'){
  let p=pt(e.p);if(lim(p))fireGlow(p.x,p.y,clamp(3800/p.d,2,14)*sat(e.life*1.7))}
- if(view.usesPanelAtlas&&!external){
+ if(view.usesPanelAtlas&&!external&&!cockpit?.customDisplays){
  if(!a.type){
  let o=panel(.5,.419),left=panel(.428,.419),top=panel(.5,.282),az=panel(.5,.574)
  if(lim(o)&&left.d>0&&top.d>0&&az.d>0){

@@ -46,11 +46,18 @@ export function makeLowerCabinGeometry(profile=null){
     addGrid(8,16,(u,t)=>{
       const p=lowerCabinPoint(edge,t,profile)
       p.x-=sign*u*.028
-      const lip=profile?.url.includes('modern')?-.29:-.13
+      const lip=profile?-.28:-.13
       p.y=THREE.MathUtils.lerp(p.y,THREE.MathUtils.lerp(lip,-.17,THREE.MathUtils.smoothstep(t,0,.20)),u)
       return p
     },sign)
   }
+  // Bow the rear bulkhead inward at the seat, overlapping both rails.
+  addGrid(40,16,(u,v)=>{
+    const p=lowerCabinPoint(1-u,1,profile)
+    p.y=-.62+v*.935
+    p.z=.87-.17*Math.exp(-24*(u-.5)**2)
+    return p
+  },2)
   const geometry=new THREE.BufferGeometry()
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3))
   geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2))
@@ -68,7 +75,8 @@ void main(){
 }`
 export const CABIN_SHELL_FRAGMENT=`
 uniform sampler2D panelMap;
-uniform sampler2D pilotMap;
+uniform sampler2D pilotMap,rearMap,sidestickMap;
+uniform float hasRear,hasStick,sideStick;
 uniform sampler2D consoleMap;
 uniform float hasPilot,hasConsole;
 varying vec2 shellUV;
@@ -98,20 +106,25 @@ void main(){
  wall*=.90+.15*broad+.08*grain;
  // The knees start just under the trim. Continue behind the seat in shadow.
  vec2 lap=vec2(u,1.-min(1.,t*1.48));
- vec3 cloth=texture2D(pilotMap,lap).rgb;
+ vec3 cloth=sideStick*hasStick>.5?texture2D(sidestickMap,lap).rgb:texture2D(pilotMap,lap).rgb;
  floorCol=mix(floorCol,cloth,hasPilot*(1.-smoothstep(.58,.68,t)));
  vec2 rail=vec2(shellSide<0.?1.-t:t,u);
  wall=mix(wall,texture2D(consoleMap,rail).rgb,hasConsole);
  vec3 shell=mix(floorCol,wall,side);
  // Exact source color at the seam, quick blend to a recess below it.
  vec3 color=mix(atlas,shell,smoothstep(.002,.023,t));
+ if(shellSide>1.5){
+   vec4 back=texture2D(rearMap,shellUV);
+   if(t>.48&&(hasRear<.5||back.a<.55))discard;
+   color=mix(floorCol,back.rgb,hasRear);
+ }
  gl_FragColor=vec4(max(color,vec3(0.)),1.);
  #include <colorspace_fragment>
 }`
 export function makeLowerCabinShell(){
   const geometry=makeLowerCabinGeometry()
   const material=new THREE.ShaderMaterial({
-    uniforms:{panelMap:{value:null},pilotMap:{value:null},consoleMap:{value:null},hasPilot:{value:0},hasConsole:{value:0}},
+    uniforms:{rearMap:{value:null},sidestickMap:{value:null},sideStick:{value:0},hasRear:{value:0},hasStick:{value:0},panelMap:{value:null},pilotMap:{value:null},consoleMap:{value:null},hasPilot:{value:0},hasConsole:{value:0}},
     vertexShader:CABIN_SHELL_VERTEX,fragmentShader:CABIN_SHELL_FRAGMENT,
     side:THREE.DoubleSide,transparent:true,blending:THREE.NoBlending,
     depthTest:false,depthWrite:false,toneMapped:false,fog:false,

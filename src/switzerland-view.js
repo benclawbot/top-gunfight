@@ -338,7 +338,7 @@ export function makeSwitzerlandView(parent, preview = null, sourceView = null) {
     }
     atmosphere.update(camera,state.time || 0,quality)
     const view = {
-      project, cam: cameraPosition, rot: rotation, external, usesPanelAtlas:!external, cockpit: updatePanel(actor,external,project,camera),
+      project, cam: cameraPosition, rot: rotation, external, usesPanelAtlas:!external, cockpit: updatePanel(actor,external,project,camera,state),
       haze: sat((cameraPosition.y - 9000) / 50000), front: forward(rotation), ground,
       renderer: 'swisstopo', scene, camera, sharedRenderer: renderer,
     }

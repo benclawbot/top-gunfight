@@ -1,3 +1,5 @@
+import {decks,displays} from './cabin-displays.js'
+import {canopy} from './canopy.js'
 import * as THREE from 'three'
 import { vec } from './sim.js'
 import {wideCockpitProfiles,makeWideCockpitGeometry} from './wide-cockpit-art.js'
@@ -13,7 +15,7 @@ export function alpineCockpit(scene,source,loader=typeof document!=='undefined'?
  }
  const panel=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({
   side:THREE.DoubleSide,depthTest:false,depthWrite:false,transparent:true,
-  toneMapped:false,fog:false,alphaTest:.45
+  toneMapped:false,fog:false,alphaTest:.91
  }))
  panel.frustumCulled=false
  panel.renderOrder=10000
@@ -24,10 +26,12 @@ export function alpineCockpit(scene,source,loader=typeof document!=='undefined'?
  const maps=[]
  const originalShellGeo=shell.geometry
  let disposed=false
- const wide=wideCockpitProfiles.map(profile=>{
+ const glass=canopy(shell.material.uniforms),lcd=displays(panel.material)
+ shell.add(glass)
+ const wide=[...wideCockpitProfiles,...['f22','rafale','mirage','su35','su57'].map(k=>({...wideCockpitProfiles[1],url:'cockpits/'+k+'.webp'}))].map(profile=>{
   const asset={profile,status:loader?'loading':'failed',map:null,panelGeo:makeWideCockpitGeometry(profile),
     shellGeo:makeLowerCabinGeometry(profile)}
-  if(loader)Promise.resolve().then(()=>loader.loadAsync(profile.url)).then(map=>{
+  if(loader)Promise.resolve().then(()=>loader.loadAsync(profile.url+'?v=47')).then(map=>{
    if(disposed){map.dispose();return}
    map.colorSpace=THREE.SRGBColorSpace;map.flipY=true
    map.magFilter=THREE.LinearFilter;map.minFilter=THREE.LinearMipmapLinearFilter
@@ -39,7 +43,7 @@ export function alpineCockpit(scene,source,loader=typeof document!=='undefined'?
  const interior=[]
  let pending=0
  if(loader){
-  for(const [name,flag] of [['pilot','hasPilot'],['console','hasConsole']]){
+  for(const [name,flag] of [['pilot','hasPilot'],['console','hasConsole'],['rear','hasRear'],['sidestick','hasStick']]){
    pending++
    Promise.resolve().then(()=>loader.loadAsync('cockpits/'+name+'.webp')).then(map=>{
     if(disposed){map.dispose();return}
@@ -52,7 +56,8 @@ export function alpineCockpit(scene,source,loader=typeof document!=='undefined'?
    }).catch(()=>{}).finally(()=>pending--)
   }
  }
- const update=(actor,external,project,viewport=null)=>{
+ const update=(actor,external,project,viewport=null,state=null)=>{
+  let customDisplays=false
   panel.visible=shell.visible=!external
   const lower=external||!viewport?0:portraitCabinLowering(viewport.aspect,viewport.fov)
   panel.position.copy(vec(0,1.37-lower,-5.84).applyQuaternion(actor.q).add(actor.p))
@@ -71,17 +76,21 @@ export function alpineCockpit(scene,source,loader=typeof document!=='undefined'?
     map.needsUpdate=true
     maps[actor.type]=map
    }
-   const asset=wide[actor.type],isWide=asset?.status==='ready'
+   const deck=decks[actor.modelId],asset=wide[deck?.[0]??actor.type],isWide=asset?.status==='ready'
    const map=isWide?asset.map:maps[actor.type]
    panel.geometry=isWide?asset.panelGeo:geo
    shell.geometry=isWide?asset.shellGeo:originalShellGeo
    if(panel.material.map!==map){panel.material.map=map;panel.material.needsUpdate=true}
    shell.material.uniforms.panelMap.value=map
+   shell.material.uniforms.sideStick.value=deck?.[0]===2||deck?.[0]===3?1:0
+   customDisplays=!!(deck&&isWide&&lcd)
+   lcd?.draw(customDisplays?actor:{...actor,modelId:null},state)
   }
-  return (u,v)=>project(point(u,v).applyQuaternion(actor.q).add(panel.position))
+  return Object.assign((u,v)=>project(point(u,v).applyQuaternion(actor.q).add(panel.position)),{customDisplays})
  }
  update.preparationReady=()=>pending===0&&wide.every(asset=>asset.status!=='loading')
  update.dispose=()=>{
+  lcd?.dispose();glass.material.dispose();glass.geometry.dispose()
   disposed=true;scene.remove(shell,panel)
   originalShellGeo.dispose();shell.material.dispose()
   geo.dispose();panel.material.dispose()

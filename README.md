@@ -299,3 +299,13 @@ Open **Swiss flight** from the hangar, or launch [continuous Swiss scenery](http
 The separate V37 sightseeing prototype is retired from the hangar; its previous flight URL redirects to the original game. Choose **Swiss Free Flight** using the existing mode selector. Existing aircraft models, cockpit, controls, game simulation, missions and terrain collision continue unchanged.
 
 The eight existing coarsened LiDAR scenery sets are now used as a visual-only, camera-local overlay within that existing free-flight renderer: textured local decorative buildings and canopy samples where native detail is absent, and a softly blended aerial texture on the original rendered terrain. Other modes never load or display the local bake. This is not a full-country LiDAR bake; no new precise survey mesh, gameplay geometry or navigation system has been added.
+
+### Swiss cockpit views · V47
+
+![Swiss front, lower and rear cockpit render checks](docs/cockpits47.jpg)
+
+The Swiss WebGL renderer selects the panel by airframe ID. Flight displays use simulated attitude, speed, altitude, heading and nearby contacts. Generated artwork supplies fixed switches, surface wear, pilot and seat detail. The canopy uses a tinted reflection shader. These are visual approximations with shared console and rear artwork. The island renderer remains separate.
+
+* The generic Eagle uses an [F-15C reference](https://downloads.justflight.com/support/manuals/DCDesignsF-15EagleManual.pdf#page=15). The [Super Hornet](https://studylib.net/doc/28476124/-12-01-2004-12-01-2004-0--revision---f18-ef-000) uses a Block II style front seat.
+* The [F-22](https://raptor4007.com/cockpit.html) and [Rafale C](https://www.dassault-aviation.com/en/defense/rafale/synthesise-and-facilitate/) use right-hand sticks and distinct display layouts. The [Mirage 2000D](https://www.petit-fichier.fr/2014/12/07/dossier-crash-mirage-2000d-lfso-1/dossier-crash-mirage-2000d-lfso.pdf#page=4) retains conventional gauges.
+* The two [Su-35 family](https://milavia.net/aircraft/su-35/su-35.htm) entries share twin screens with different default pages chosen for gameplay. The [Su-57](https://redsamovar.com/2018/02/16/dossier-sukhoi-su-57-pak-fa-la-releve-de-la-garde/) has a wider pair and upper strip.

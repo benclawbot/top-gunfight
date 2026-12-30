@@ -40,7 +40,8 @@ test('artwork readiness waits for both textures and uses the wide panel',async()
  const texture=new THREE.Texture()
  pending[1].resolve(texture);await turn()
  assert.equal(update.preparationReady(),false)
- pending[2].resolve(new THREE.Texture());pending[3].resolve(new THREE.Texture());await turn()
+ for(const item of pending.slice(2))item.resolve(new THREE.Texture())
+ await turn()
  const cabin=scene.getObjectByName('alpine-opaque-lower-cabin')
  assert.equal(cabin.material.uniforms.hasPilot.value,1)
  assert.equal(cabin.material.uniforms.hasConsole.value,1)
@@ -63,5 +64,27 @@ test('late textures are disposed when the visual scene is shut down',async()=>{
  await turn();update.dispose()
  let released=0
  for(const resolve of pending){const t=new THREE.Texture();t.addEventListener('dispose',()=>released++);resolve(t)}
- await turn();assert.equal(released,4)
+ await turn();assert.equal(released,pending.length)
+})
+
+test('Swiss aircraft select the correct deck, grip and complete lower surround',async()=>{
+ const scene=new THREE.Scene()
+ const update=alpineCockpit(scene,source,{loadAsync:async url=>Object.assign(new THREE.Texture(),{name:url})})
+ await turn()
+ const cabin=scene.getObjectByName('alpine-opaque-lower-cabin')
+ const panel=scene.children.find(m=>m!==cabin)
+ const layouts={'f-15':'analogue-wide','fa-18f':'modern-wide','f-22':'f22','rafale-c':'rafale','mirage-2000d':'mirage','su-35':'su35','su-35s':'su35','su-57':'su57'}
+ for(const [modelId,name] of Object.entries(layouts)){
+  update({...actor,modelId},false,x=>x)
+  scene.updateMatrixWorld()
+  assert.equal(panel.material.map.name.split('?')[0],'cockpits/'+name+'.webp')
+  assert.equal(cabin.material.uniforms.sideStick.value,Number(['f22','rafale'].includes(name)))
+  assert.equal(cabin.material.uniforms.hasRear.value,1)
+  for(let i=0;i<360;i+=3){
+   const yaw=i*Math.PI/180
+   const ray=new THREE.Raycaster(panel.position,new THREE.Vector3(Math.sin(yaw),-.75,Math.cos(yaw)).normalize())
+   assert.ok(ray.intersectObjects([panel,cabin],false).length,modelId+' yaw '+i)
+  }
+ }
+ update.dispose()
 })
